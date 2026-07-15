@@ -1,0 +1,50 @@
+{
+  "name": "polylogue",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-first multi-model expert consultation workspace",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "tsx watch apps/server/src/main.ts",
+    "dev:web": "npm --workspace @polylogue/web run dev",
+    "start": "node apps/server/dist/main.js",
+    "mcp": "tsx apps/mcp/src/main.ts",
+    "build": "npm run build:server && npm run build:mcp && npm run build:web",
+    "build:server": "tsup --config apps/server/tsup.config.ts",
+    "build:mcp": "tsup --config apps/mcp/tsup.config.ts",
+    "build:web": "npm --workspace @polylogue/web run build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:web": "npm --workspace @polylogue/web run typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:web": "npm --workspace @polylogue/web run test",
+    "smoke:server": "tsx tests/smoke/server-smoke.ts",
+    "smoke:mcp": "tsx tests/smoke/mcp-smoke.ts",
+    "lint:sizes": "tsx tools/check-file-sizes.ts"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "@types/supertest": "^6.0.2",
+    "supertest": "^7.0.0",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite-tsconfig-paths": "^5.1.4",
+    "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "better-sqlite3": "^11.7.0",
+    "express": "^5.0.1",
+    "zod": "^3.24.1"
+  }
+}

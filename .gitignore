@@ -1,0 +1,45 @@
+# dependencies
+node_modules/
+.pnp.*
+
+# build output
+dist/
+*.tsbuildinfo
+apps/web/dist/
+
+# runtime data (databases, logs, call transcripts)
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+logs/
+*.log
+
+# secrets — never commit real keys
+apikey.txt
+.env
+.env.*
+!.env.example
+secrets.json
+config/secrets.local.json
+.polylogue/
+
+# test / coverage artifacts
+coverage/
+.vitest/
+test-results/
+playwright-report/
+.tmp/
+tmp/
+
+# claude code harness runtime artifacts
+.claude/scheduled_tasks.lock
+.claude/*.lock
+
+# editor / os
+.DS_Store
+.idea/
+.vscode/
+*.swp
