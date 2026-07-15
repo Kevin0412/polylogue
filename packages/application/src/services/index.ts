@@ -1,25 +1,60 @@
 import type { AppDeps } from './deps.ts';
 import { SettingsService } from './settings-service.ts';
 import { ConsultationService } from './consultation-service.ts';
+import { ConsultationReadService } from './consultation-read-service.ts';
 import { InvocationEngine } from './invocation-engine.ts';
+import { InvocationActions } from './invocation-actions.ts';
 import { ManualRoundService } from './manual-round-service.ts';
 import { PromptTemplateService } from '../prompts/prompt-service.ts';
+import { ModelCatalogService } from './config/model-catalog-service.ts';
+import { ChannelService } from './config/channel-service.ts';
+import { ExpertService } from './config/expert-service.ts';
+import { ConfigIoService } from './config/config-io-service.ts';
+import { SeedService } from './config/seed-service.ts';
 
 /** The application service container. HTTP and MCP both build on exactly this. */
 export interface Services {
   deps: AppDeps;
   settings: SettingsService;
   prompts: PromptTemplateService;
+  models: ModelCatalogService;
+  channels: ChannelService;
+  experts: ExpertService;
+  configIo: ConfigIoService;
+  seed: SeedService;
   consultations: ConsultationService;
+  read: ConsultationReadService;
   engine: InvocationEngine;
+  invocationActions: InvocationActions;
   manualRounds: ManualRoundService;
 }
 
 export function createServices(deps: AppDeps): Services {
   const settings = new SettingsService(deps.repos.settings);
   const prompts = new PromptTemplateService(deps.repos.prompts, deps.clock);
+  const models = new ModelCatalogService(deps);
+  const channels = new ChannelService(deps);
+  const experts = new ExpertService(deps);
+  const configIo = new ConfigIoService(deps, settings);
+  const seed = new SeedService(deps, prompts, settings);
   const consultations = new ConsultationService(deps);
+  const read = new ConsultationReadService(deps.repos);
   const engine = new InvocationEngine(deps, prompts, settings);
+  const invocationActions = new InvocationActions(deps, engine, settings);
   const manualRounds = new ManualRoundService(deps, consultations, engine, settings);
-  return { deps, settings, prompts, consultations, engine, manualRounds };
+  return {
+    deps,
+    settings,
+    prompts,
+    models,
+    channels,
+    experts,
+    configIo,
+    seed,
+    consultations,
+    read,
+    engine,
+    invocationActions,
+    manualRounds,
+  };
 }

@@ -187,7 +187,7 @@ describe('manual mode — manual web import', () => {
     expect(pending.status).toBe('waiting_manual');
     expect(pending.actualPrompt).toContain('Please analyse'); // the copyable prompt
 
-    const invocation = rt.services.manualRounds.submitManualReply(dispatch.id, 'Human-pasted answer');
+    const invocation = rt.services.invocationActions.submitManualReply(dispatch.id, 'Human-pasted answer');
     expect(invocation.status).toBe('completed');
     expect(invocation.costType).toBe('manual');
     const branch = rt.repos.branches.getByExpert(consultation.id, expert.id)!;

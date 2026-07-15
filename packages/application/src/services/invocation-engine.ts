@@ -25,6 +25,8 @@ export interface RunDispatchOptions {
   coordinatorNote?: string | null;
   stream?: boolean;
   signal?: AbortSignal;
+  /** Channels to skip (used by the "try next channel" fallback action). */
+  skipChannelIds?: string[];
 }
 
 interface AttemptOutcome {
@@ -93,7 +95,8 @@ export class InvocationEngine {
 
     const general = this.settings.getGeneral();
     const premiumAllowed = consultation.premiumEnabled || general.allowAutoPremium;
-    const routes = planRoutes(expert, { premiumAllowed });
+    const skip = new Set(options.skipChannelIds ?? []);
+    const routes = planRoutes(expert, { premiumAllowed }).filter((r) => !skip.has(r.channelId));
 
     const wrapperContent = this.prompts.getActiveVersion('expert_prompt_wrapper').version.content;
     const context = this.contextBuilder.build({
@@ -247,32 +250,4 @@ export class InvocationEngine {
     return invocation;
   }
 
-  /** Complete a pending manual dispatch with a human-entered reply. */
-  submitManualReply(dispatchId: string, text: string): Invocation {
-    const { repos, clock } = this.deps;
-    const dispatch = repos.dispatches.get(dispatchId);
-    if (!dispatch) throw new NotFoundError('Dispatch', dispatchId);
-    const branch = repos.branches.get(dispatch.branchId);
-    const consultation = repos.consultations.get(dispatch.consultationId);
-    const expert = repos.experts.get(dispatch.expertId);
-    if (!branch || !consultation || !expert) throw new NotFoundError('Dispatch context', dispatchId);
-
-    const existing = repos.invocations.listByDispatch(dispatchId);
-    const pending = existing.find((inv) => inv.status === 'waiting_manual');
-    const base = pending ?? this.writer.blankInvocation(dispatch, existing.length + 1, dispatch.finalExpertPrompt);
-    const invocation: Invocation = {
-      ...base,
-      status: 'completed',
-      rawResponse: text,
-      parsedResponse: text,
-      costType: 'manual',
-      startedAt: base.startedAt ?? clock.now(),
-      completedAt: clock.now(),
-    };
-    this.writer.save(invocation);
-    this.writer.appendAssistant(consultation, branch, dispatch, expert, text);
-    this.writer.recordUsage(invocation, this.settings.getGeneral().costCurrency);
-    this.writer.updateDispatch(dispatch, 'completed');
-    return invocation;
-  }
 }

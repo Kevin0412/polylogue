@@ -22,9 +22,32 @@ export { ContextBuilder } from './services/context-builder.ts';
 export type { BuiltContext, BuildContextParams } from './services/context-builder.ts';
 export { InvocationEngine } from './services/invocation-engine.ts';
 export type { RunDispatchOptions } from './services/invocation-engine.ts';
+export { InvocationActions } from './services/invocation-actions.ts';
 export { ConsultationService } from './services/consultation-service.ts';
 export type { CreateConsultationInput } from './services/consultation-service.ts';
 export { ManualRoundService } from './services/manual-round-service.ts';
 export type { ManualDispatchInput, BroadcastParams, RoundResult } from './services/manual-round-service.ts';
+export { toModelSpec, toChannelConfig } from './services/runtime-config.ts';
+export { ConsultationReadService } from './services/consultation-read-service.ts';
+export type {
+  ConsultationDetail,
+  RoundView,
+  DispatchView,
+  BranchView,
+  ExpertMembershipView,
+} from './services/consultation-read-service.ts';
+
+// Config services
+export { ModelCatalogService } from './services/config/model-catalog-service.ts';
+export type { FamilyInput, ModelInput } from './services/config/model-catalog-service.ts';
+export { ChannelService } from './services/config/channel-service.ts';
+export type { ChannelInput } from './services/config/channel-service.ts';
+export { ExpertService } from './services/config/expert-service.ts';
+export type { ExpertInput, RouteInput, ExpertSetInput, ExpertTestResult } from './services/config/expert-service.ts';
+export { ConfigIoService } from './services/config/config-io-service.ts';
+export type { ConfigBundle } from './services/config/config-io-service.ts';
+export { SeedService } from './services/config/seed-service.ts';
+export { recoverInterrupted } from './services/recovery.ts';
+
 export { createServices } from './services/index.ts';
 export type { Services } from './services/index.ts';

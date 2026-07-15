@@ -1,0 +1,20 @@
+{
+  "name": "@polylogue/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/main.ts",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p ../../tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@polylogue/application": "*",
+    "@polylogue/domain": "*",
+    "@polylogue/infrastructure": "*",
+    "@polylogue/shared": "*",
+    "express": "^5.0.1",
+    "zod": "^3.24.1"
+  }
+}

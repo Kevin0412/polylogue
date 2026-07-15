@@ -120,10 +120,6 @@ export class ManualRoundService {
     });
   }
 
-  submitManualReply(dispatchId: string, text: string): Invocation {
-    return this.engine.submitManualReply(dispatchId, text);
-  }
-
   private humanMessage(consultationId: string, roundId: string, content: string, branchId: string | null = null): Message {
     return {
       id: newId('msg'),

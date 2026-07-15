@@ -17,5 +17,6 @@ export { maskSecret, redactString, redactDeep } from './redact.ts';
 export { ConsoleLogger, NoopLogger } from './logger.ts';
 export type { Logger, LogLevel } from './logger.ts';
 export { createLimiter, mapWithConcurrency } from './concurrency.ts';
+export { pickDefined } from './object.ts';
 export { Emitter } from './emitter.ts';
 export type { Listener, Subscription } from './emitter.ts';

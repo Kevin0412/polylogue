@@ -12,6 +12,7 @@ import type {
 import { statusForErrorClass } from '@polylogue/domain';
 import type { ChannelRuntimeConfig, ModelRuntimeSpec } from '../ports/adapter.ts';
 import type { AppDeps } from './deps.ts';
+import { toChannelConfig, toModelSpec } from './runtime-config.ts';
 
 /**
  * All invocation/message/usage/dispatch persistence and progress-event emission
@@ -174,29 +175,10 @@ export class InvocationWriter {
   }
 
   modelSpec(model: ModelProfile): ModelRuntimeSpec {
-    return {
-      modelId: model.id,
-      providerModelId: model.providerModelId,
-      contextLimit: model.contextLimit,
-      outputLimit: model.outputLimit,
-      capabilities: model.capabilities,
-      costTier: model.costTier,
-      inputPricePerMToken: model.inputPricePerMToken,
-      outputPricePerMToken: model.outputPricePerMToken,
-    };
+    return toModelSpec(model);
   }
 
   channelConfig(channel: ChannelInstance, defaultTimeoutMs: number): ChannelRuntimeConfig {
-    return {
-      channelId: channel.id,
-      adapterType: channel.adapterType,
-      baseUrl: channel.baseUrl,
-      secret: this.deps.secrets.resolve(channel.secretRef),
-      cliBinary: channel.cliBinary,
-      cliArgs: channel.cliArgs,
-      capabilities: channel.capabilities,
-      vendorMetadata: channel.vendorMetadata,
-      defaultTimeoutMs,
-    };
+    return toChannelConfig(channel, this.deps.secrets.resolve(channel.secretRef), defaultTimeoutMs);
   }
 }
