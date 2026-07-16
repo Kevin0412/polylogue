@@ -13,6 +13,7 @@ import {
   createDispatchesRouter,
   createInvocationsRouter,
 } from './http/consultations-router.ts';
+import { createAgentRouter } from './http/agent-router.ts';
 import { createEventsRouter } from './http/sse.ts';
 
 export interface AppOptions {
@@ -35,6 +36,7 @@ export function createApp(runtime: Runtime, options: AppOptions = {}): Express {
   app.use('/api/expert-sets', createExpertSetsRouter(services));
   app.use('/api/prompts', createPromptsRouter(services));
   app.use('/api/consultations', createConsultationsRouter(services));
+  app.use('/api/consultations', createAgentRouter(services));
   app.use('/api/dispatches', createDispatchesRouter(services));
   app.use('/api/invocations', createInvocationsRouter(services));
   app.use('/api/events', createEventsRouter(events));

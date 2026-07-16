@@ -49,5 +49,13 @@ export type { ConfigBundle } from './services/config/config-io-service.ts';
 export { SeedService } from './services/config/seed-service.ts';
 export { recoverInterrupted } from './services/recovery.ts';
 
+// Agent / coordinator mode
+export { LlmClient } from './services/agent/llm-client.ts';
+export type { CompleteParams, CompleteResult } from './services/agent/llm-client.ts';
+export { CoordinatorService } from './services/agent/coordinator-service.ts';
+export type { AgentRoundResult } from './services/agent/coordinator-service.ts';
+export { AgentMemoryService } from './services/agent/memory-service.ts';
+export { parseStructured, extractJson } from './services/agent/structured.ts';
+
 export { createServices } from './services/index.ts';
 export type { Services } from './services/index.ts';

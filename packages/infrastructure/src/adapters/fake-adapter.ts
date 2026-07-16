@@ -25,6 +25,9 @@ export interface FakeBehavior {
   chunkSize?: number;
   /** Delay before responding; aborts if the request signal fires (used to test timeouts). */
   delayMs?: number;
+  /** Return a canned response when the last user message contains a marker substring.
+   *  Lets one fake channel act as a coordinator (plan vs synthesis vs repair). */
+  byMarker?: Record<string, string>;
 }
 
 function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
@@ -89,10 +92,15 @@ export class FakeChannelAdapter implements ChannelAdapter {
     }
 
     const userText = lastUserContent(request);
-    const text =
-      behavior.mode === 'fixed' && behavior.text != null
-        ? behavior.text
-        : `[${request.model.providerModelId}] ${userText}`.trim();
+    let text: string;
+    if (behavior.byMarker) {
+      const match = Object.entries(behavior.byMarker).find(([marker]) => userText.includes(marker));
+      text = match ? match[1] : `[${request.model.providerModelId}] ${userText}`.trim();
+    } else if (behavior.mode === 'fixed' && behavior.text != null) {
+      text = behavior.text;
+    } else {
+      text = `[${request.model.providerModelId}] ${userText}`.trim();
+    }
 
     if (behavior.stream && request.onChunk) {
       const size = Math.max(1, behavior.chunkSize ?? 24);
