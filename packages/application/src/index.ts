@@ -57,5 +57,8 @@ export type { AgentRoundResult } from './services/agent/coordinator-service.ts';
 export { AgentMemoryService } from './services/agent/memory-service.ts';
 export { parseStructured, extractJson } from './services/agent/structured.ts';
 
+// Analysis artifacts + checkpoints
+export { AnalysisService } from './services/analysis/analysis-service.ts';
+
 export { createServices } from './services/index.ts';
 export type { Services } from './services/index.ts';

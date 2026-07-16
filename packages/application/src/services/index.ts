@@ -6,6 +6,7 @@ import { InvocationEngine } from './invocation-engine.ts';
 import { InvocationActions } from './invocation-actions.ts';
 import { ManualRoundService } from './manual-round-service.ts';
 import { CoordinatorService } from './agent/coordinator-service.ts';
+import { AnalysisService } from './analysis/analysis-service.ts';
 import { PromptTemplateService } from '../prompts/prompt-service.ts';
 import { ModelCatalogService } from './config/model-catalog-service.ts';
 import { ChannelService } from './config/channel-service.ts';
@@ -29,6 +30,7 @@ export interface Services {
   invocationActions: InvocationActions;
   manualRounds: ManualRoundService;
   coordinator: CoordinatorService;
+  analysis: AnalysisService;
 }
 
 export function createServices(deps: AppDeps): Services {
@@ -45,6 +47,7 @@ export function createServices(deps: AppDeps): Services {
   const invocationActions = new InvocationActions(deps, engine, settings);
   const manualRounds = new ManualRoundService(deps, consultations, engine, settings);
   const coordinator = new CoordinatorService(deps, prompts, settings, consultations, engine);
+  const analysis = new AnalysisService(deps, prompts, settings);
   return {
     deps,
     settings,
@@ -60,5 +63,6 @@ export function createServices(deps: AppDeps): Services {
     invocationActions,
     manualRounds,
     coordinator,
+    analysis,
   };
 }
