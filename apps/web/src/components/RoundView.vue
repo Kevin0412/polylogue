@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { RoundView } from '../api/types.ts';
 import ResponseCard from './ResponseCard.vue';
+import MarkdownContent from './MarkdownContent.vue';
 import { api } from '../api/client.ts';
 import { useConsultationsStore } from '../stores/consultations.ts';
 import { useConfigStore } from '../stores/config.ts';
@@ -81,7 +82,7 @@ const awaitingApproval = computed(() => isAgent.value && Boolean(plan.value) && 
 
     <div v-if="synthesis" class="synthesis">
       <div class="block-label">协调者综合</div>
-      <div class="content">{{ synthesis.content }}</div>
+      <MarkdownContent :text="synthesis.content" />
       <div v-if="auditText(synthesisCall)" class="meta-line">{{ auditText(synthesisCall) }}</div>
     </div>
 

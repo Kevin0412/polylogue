@@ -5,6 +5,7 @@ import { api } from '../api/client.ts';
 import { useConsultationsStore } from '../stores/consultations.ts';
 import { useConfigStore } from '../stores/config.ts';
 import { costTypeLabel, statusLabel, statusTone } from '../ui/labels.ts';
+import MarkdownContent from './MarkdownContent.vue';
 
 const props = defineProps<{ view: DispatchView; defaultOpen?: boolean }>();
 const store = useConsultationsStore();
@@ -74,7 +75,7 @@ async function act(fn: (invId: string) => Promise<unknown>): Promise<void> {
       <span class="muted small">{{ open ? '收起' : '展开' }}</span>
     </div>
     <div v-if="open" class="body">
-      <div v-if="answer" class="content">{{ answer }}</div>
+      <MarkdownContent v-if="answer" :text="answer" />
       <div v-else class="muted small">暂无回复。</div>
 
       <details style="margin-top: 10px">
