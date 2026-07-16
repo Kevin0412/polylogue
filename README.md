@@ -46,25 +46,25 @@ long material, many experts, and multiple rounds.
 
 ## Quick start
 
+One-click:
+
 ```bash
-npm install
-
-# Terminal 1 — backend API (seeds a default config on first run, creates data/polylogue.db)
-npm run dev            # http://localhost:8787
-
-# Terminal 2 — web UI (proxies /api to the backend)
-npm run dev:web        # http://localhost:5173
+./start.sh             # install deps if needed + build + serve everything on http://localhost:8787
+./start.sh --dev       # development: hot-reload API (:8787) + web (:5173), Ctrl+C stops both
 ```
 
-Open http://localhost:5173. Out of the box the **Fake demo panel** works with zero
-setup. Add API keys (below) to enable DeepSeek/MiMo/etc., or use manual web import
-for any model.
+Out of the box the **Fake demo panel** works with zero setup. Add API keys (below)
+to enable real vendors, or use manual web import for any model.
 
-### Production build & run
+Individual pieces, if you prefer separate terminals:
 
 ```bash
-npm run build          # builds server + mcp (tsup) and web (vite)
-npm start              # serves the API and the built web UI on http://localhost:8787
+npm install
+npm run dev            # backend API only (seeds a default config on first run)
+npm run dev:web        # web UI only (proxies /api to the backend)
+npm run dev:all        # both of the above in one terminal (same as ./start.sh --dev)
+npm run build          # production build: server + mcp (tsup) and web (vite)
+npm start              # serve the production build on http://localhost:8787
 ```
 
 ## API keys & secrets

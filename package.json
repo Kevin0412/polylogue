@@ -14,6 +14,7 @@
   "scripts": {
     "dev": "tsx watch apps/server/src/main.ts",
     "dev:web": "npm --workspace @polylogue/web run dev",
+    "dev:all": "tsx tools/dev-all.ts",
     "start": "node apps/server/dist/main.js",
     "mcp": "tsx apps/mcp/src/main.ts",
     "build": "npm run build:server && npm run build:mcp && npm run build:web",
