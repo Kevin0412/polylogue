@@ -5,7 +5,15 @@ import { useConfigStore } from '../../stores/config.ts';
 import type { Family, Model } from '../../api/types.ts';
 
 const config = useConfigStore();
-const models = computed(() => config.bundle?.models ?? []);
+const query = ref('');
+const familyFilter = ref('');
+const models = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  return (config.bundle?.models ?? []).filter((m) => {
+    if (familyFilter.value && m.familyId !== familyFilter.value) return false;
+    return !q || `${m.label} ${m.providerModelId} ${config.familyLabel(m.familyId)}`.toLowerCase().includes(q);
+  });
+});
 const families = computed(() => config.bundle?.families ?? []);
 const adding = ref(false);
 const editingId = ref<string | null>(null);
@@ -58,6 +66,14 @@ async function createFamily(): Promise<void> {
 <template>
   <div class="spread"><h3>模型</h3><div class="row"><button class="small ghost" @click="addingFamily = !addingFamily">+ 家族</button><button class="small" @click="adding = !adding">+ 新增模型</button></div></div>
   <p class="muted small">可添加任意模型——没有硬编码列表。「克隆」可为另一渠道 / 另一 provider id 建变体。</p>
+  <div class="row" style="margin-bottom: 8px">
+    <input v-model="query" placeholder="搜索模型 / provider id…" style="max-width: 260px" />
+    <select v-model="familyFilter" style="max-width: 180px">
+      <option value="">全部家族</option>
+      <option v-for="f in families" :key="f.id" :value="f.id">{{ f.label }}</option>
+    </select>
+    <span class="small muted">{{ models.length }} 个</span>
+  </div>
 
   <div v-if="addingFamily" class="card"><div class="body row" style="border-top: none">
     <input v-model="familyForm.key" placeholder="family-key" style="flex: 1" />
@@ -66,7 +82,8 @@ async function createFamily(): Promise<void> {
     <button class="primary small" :disabled="!familyForm.key || !familyForm.label" @click="createFamily">创建家族</button>
   </div></div>
 
-  <div v-if="adding" class="card"><div class="body" style="border-top: none">
+  <template v-if="adding"><div class="drawer-mask" @click="adding = false; editingId = null"></div><div class="drawer">
+    <div class="spread"><h3>{{ editingId ? '编辑模型' : '新增模型' }}</h3><button class="ghost" @click="adding = false; editingId = null">关闭</button></div>
     <div class="row">
       <div style="flex: 2"><label>名称</label><input v-model="form.label" /></div>
       <div style="flex: 1"><label>家族</label><select v-model="form.familyId"><option v-for="f in families" :key="f.id" :value="f.id">{{ f.label }}</option></select></div>
@@ -85,7 +102,7 @@ async function createFamily(): Promise<void> {
       <div><label>输出价 $ / 百万 token</label><input type="number" min="0" step="0.01" v-model.number="form.outputPricePerMToken" /></div>
     </div>
     <button class="primary small" style="margin-top: 8px" :disabled="!form.label || !form.familyId" @click="create">{{ editingId ? '保存模型' : '创建' }}</button>
-  </div></div>
+  </div></template>
 
   <table class="table">
     <thead><tr><th>模型</th><th>家族</th><th>Provider id</th><th>能力</th><th>成本档</th><th></th></tr></thead>

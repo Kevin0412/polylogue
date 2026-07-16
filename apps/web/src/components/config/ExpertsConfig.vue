@@ -7,7 +7,16 @@ import type { Expert, ExpertSet, Route } from '../../api/types.ts';
 type RouteDraft = Omit<Route, 'id'>;
 
 const config = useConfigStore();
-const experts = computed(() => config.bundle?.experts ?? []);
+const query = ref('');
+const familyFilter = ref('');
+const allExperts = computed(() => config.bundle?.experts ?? []);
+const experts = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  return allExperts.value.filter((e) => {
+    if (familyFilter.value && e.familyId !== familyFilter.value) return false;
+    return !q || `${e.label} ${config.familyLabel(e.familyId)} ${e.tags.join(' ')}`.toLowerCase().includes(q);
+  });
+});
 const families = computed(() => config.bundle?.families ?? []);
 const channels = computed(() => config.bundle?.channels ?? []);
 const models = computed(() => config.bundle?.models ?? []);
@@ -118,24 +127,34 @@ async function saveSet(): Promise<void> {
     </div>
   </div>
   <p class="muted small">专家是一个「席位」，不等于厂商。路由链按优先级跨渠道回退；角色提示词是显式可选项。</p>
+  <div class="row" style="margin-bottom: 8px">
+    <input v-model="query" placeholder="搜索专家 / 标签…" style="max-width: 240px" />
+    <select v-model="familyFilter" style="max-width: 180px">
+      <option value="">全部家族</option>
+      <option v-for="f in families" :key="f.id" :value="f.id">{{ f.label }}</option>
+    </select>
+    <span class="small muted">{{ experts.length }} 个</span>
+  </div>
 
-  <div v-if="setEditor" class="card"><div class="body" style="border-top: none">
+  <template v-if="setEditor"><div class="drawer-mask" @click="closeSetEditor()"></div><div class="drawer">
+    <div class="spread"><h3>{{ editingSetId ? '编辑集合' : '新建集合' }}</h3><button class="ghost" @click="closeSetEditor()">关闭</button></div>
     <div class="row">
       <div style="flex: 1"><label>标识 key</label><input v-model="setForm.key" placeholder="literary" /></div>
       <div style="flex: 2"><label>名称</label><input v-model="setForm.label" /></div>
     </div>
     <label>说明</label><input v-model="setForm.description" />
     <label>成员</label>
-    <div class="row"><span v-for="expert in experts" :key="expert.id" class="chip" :class="{ on: setExperts.has(expert.id) }" @click="toggleSetExpert(expert.id)">{{ expert.label }}</span></div>
+    <div class="row"><span v-for="expert in allExperts" :key="expert.id" class="chip" :class="{ on: setExperts.has(expert.id) }" @click="toggleSetExpert(expert.id)">{{ expert.label }}</span></div>
     <button class="primary small" style="margin-top: 8px" :disabled="!setForm.key || !setForm.label" @click="saveSet">{{ editingSetId ? '保存集合' : '创建集合' }}</button>
-  </div></div>
+  </div></template>
 
   <div class="row" style="margin-bottom: 8px">
     <span v-for="set in sets" :key="set.id" class="chip" @click="editSet(set)">{{ set.label }} · {{ set.expertIds.length }}</span>
     <button v-for="set in sets.filter((item) => !item.builtin)" :key="`delete-${set.id}`" class="small ghost" @click="reload(() => api.deleteExpertSet(set.id))">删除 {{ set.key }}</button>
   </div>
 
-  <div v-if="adding" class="card"><div class="body" style="border-top: none">
+  <template v-if="adding"><div class="drawer-mask" @click="closeExpertEditor()"></div><div class="drawer">
+    <div class="spread"><h3>{{ editingId ? '编辑专家' : '新增专家' }}</h3><button class="ghost" @click="closeExpertEditor()">关闭</button></div>
     <div class="row">
       <div style="flex: 2"><label>名称</label><input v-model="form.label" /></div>
       <div style="flex: 1"><label>家族</label><select v-model="form.familyId"><option v-for="family in families" :key="family.id" :value="family.id">{{ family.label }}</option></select></div>
@@ -161,7 +180,7 @@ async function saveSet(): Promise<void> {
       <button class="small ghost" @click="form.routes.splice(index, 1)">×</button>
     </div>
     <button class="primary small" style="margin-top: 10px" :disabled="!form.label || !form.familyId" @click="saveExpert">{{ editingId ? '保存专家' : '创建专家' }}</button>
-  </div></div>
+  </div></template>
 
   <table class="table">
     <thead><tr><th>专家</th><th>家族</th><th>路由</th><th>标签</th><th>启用</th><th></th></tr></thead>

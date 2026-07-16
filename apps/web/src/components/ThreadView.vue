@@ -1,0 +1,199 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import type { ConsultationDetail, DispatchView, Message } from '../api/types.ts';
+import { api } from '../api/client.ts';
+import { useConsultationsStore } from '../stores/consultations.ts';
+import { useConfigStore } from '../stores/config.ts';
+import { costTypeLabel, statusLabel, strategyLabel } from '../ui/labels.ts';
+import MarkdownContent from './MarkdownContent.vue';
+
+const props = defineProps<{ detail: ConsultationDetail; activeId: string }>();
+const emit = defineEmits<{ compare: [string] }>();
+const store = useConsultationsStore();
+const config = useConfigStore();
+const manualText = ref('');
+const openDetails = ref<Set<string>>(new Set());
+
+const branch = computed(() => props.detail.branches.find((b) => b.expert?.id === props.activeId) ?? null);
+
+/** assistant message id → its dispatch view (for meta, actions, prompts). */
+const dispatchByMessage = computed(() => {
+  const map = new Map<string, DispatchView>();
+  for (const round of props.detail.rounds) {
+    for (const d of round.dispatches) {
+      if (d.assistantMessage) map.set(d.assistantMessage.id, d);
+    }
+  }
+  return map;
+});
+
+/** Dispatches for this thread still without an answer (in flight / failed / manual). */
+const openDispatches = computed(() =>
+  props.detail.rounds
+    .flatMap((round) => round.dispatches)
+    .filter((d) => d.dispatch.expertId === props.activeId && !d.assistantMessage)
+    .map((d) => ({ view: d, status: d.invocations.at(-1)?.status ?? d.dispatch.status }))
+    .filter(({ status }) => status !== 'cancelled'),
+);
+
+function metaText(view: DispatchView): string {
+  const call = view.invocations.at(-1);
+  if (!call) return '';
+  return [
+    config.modelLabel(call.modelId ?? ''),
+    config.channelLabel(call.channelId ?? ''),
+    call.usage?.totalTokens ? `${call.usage.totalTokens} tokens` : '',
+    costTypeLabel(call.costType),
+    call.estimatedCost != null ? `$${call.estimatedCost.toFixed(4)}` : '',
+  ].filter(Boolean).join(' · ');
+}
+
+function copy(text: string): void {
+  void navigator.clipboard?.writeText(text);
+}
+function toggleDetail(id: string): void {
+  const next = new Set(openDetails.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  openDetails.value = next;
+}
+async function reask(): Promise<void> {
+  const lastUser = [...(branch.value?.messages ?? [])].reverse().find((m) => m.role === 'user');
+  if (!lastUser) return;
+  await store.run(() => api.askExpert(props.detail.consultation.id, props.activeId, lastUser.content));
+}
+async function act(view: DispatchView, fn: (id: string) => Promise<unknown>): Promise<void> {
+  const latest = view.invocations.at(-1);
+  if (latest) await store.run(() => fn(latest.id));
+}
+async function submitManual(view: DispatchView): Promise<void> {
+  const roundId = view.dispatch.roundId;
+  const isLastPending = props.detail.pendingManual.filter((d) => d.roundId === roundId).length <= 1;
+  await store.run(async () => {
+    await api.manualReply(view.dispatch.id, manualText.value);
+    if (view.dispatch.generatedBy === 'internal_coordinator' && isLastPending) {
+      await api.resynthesize(view.dispatch.consultationId, roundId);
+    }
+  });
+  manualText.value = '';
+}
+async function skipManual(view: DispatchView): Promise<void> {
+  const latest = view.invocations.at(-1);
+  if (!latest) return;
+  const roundId = view.dispatch.roundId;
+  const isLastPending = props.detail.pendingManual.filter((d) => d.roundId === roundId).length <= 1;
+  await store.run(async () => {
+    await api.cancel(latest.id);
+    if (view.dispatch.generatedBy === 'internal_coordinator' && isLastPending) {
+      await api.resynthesize(view.dispatch.consultationId, roundId);
+    }
+  });
+}
+
+// Coordinator thread (agent mode): user turns, plans, syntheses.
+type PlanShape = { strategy?: string; reason?: string; dispatches?: Array<{ expertId: string; purpose?: string }> } | null;
+const agentRounds = computed(() =>
+  props.detail.rounds
+    .filter((round) => round.round.mode === 'agent')
+    .map((round) => {
+      const planValue = round.planMessage?.metadata?.plan;
+      const planError = round.planMessage?.metadata?.planError;
+      return {
+        round,
+        human: round.humanMessage,
+        plan: (planValue && typeof planValue === 'object' ? planValue : null) as PlanShape,
+        planError: typeof planError === 'string' ? planError : null,
+        synthesis: round.coordinatorMessage,
+        awaitingApproval: Boolean(planValue) && round.dispatches.length === 0 && !round.coordinatorMessage,
+      };
+    }),
+);
+
+function promptOf(view: DispatchView): string {
+  return view.invocations.at(-1)?.actualPrompt || view.dispatch.finalExpertPrompt;
+}
+function isAnswer(message: Message): boolean {
+  return message.role === 'assistant';
+}
+</script>
+
+<template>
+  <!-- Coordinator thread -->
+  <template v-if="activeId === '__coordinator'">
+    <div v-for="entry in agentRounds" :key="entry.round.round.id">
+      <div v-if="entry.human" class="msg-user">{{ entry.human.content }}</div>
+
+      <details v-if="entry.plan || entry.planError" class="card">
+        <summary class="head">
+          <strong class="small">调度计划</strong>
+          <span v-if="entry.plan?.strategy" class="badge info">{{ strategyLabel(entry.plan.strategy) }}</span>
+          <span class="small muted" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ entry.plan?.reason || entry.planError }}</span>
+        </summary>
+        <div class="body">
+          <div v-if="entry.planError" class="err-text small">计划未通过校验，系统没有盲目执行：{{ entry.planError }}</div>
+          <div v-for="item in entry.plan?.dispatches ?? []" :key="item.expertId" class="small" style="padding: 2px 0">
+            <strong>{{ config.expertLabel(item.expertId) }}</strong> · {{ item.purpose || '常规咨询' }}
+          </div>
+          <button v-if="entry.awaitingApproval" class="primary small" :disabled="store.busy" style="margin-top: 8px" @click="store.run(() => api.executeAgentPlan(detail.consultation.id, entry.round.round.id))">批准并执行</button>
+        </div>
+      </details>
+
+      <div v-if="entry.synthesis" class="synthesis">
+        <div class="block-label">综合回答（点击上方模型标签可看各模型原始回答）</div>
+        <MarkdownContent :text="entry.synthesis.content" />
+      </div>
+    </div>
+    <div v-if="agentRounds.length === 0" class="muted" style="margin-top: 32px; text-align: center">向协调者提问，它会规划并调用模型，再综合回答。</div>
+  </template>
+
+  <!-- One model's independent thread -->
+  <template v-else>
+    <template v-for="message in branch?.messages ?? []" :key="message.id">
+      <div v-if="message.role === 'user'" class="msg-user">{{ message.content }}</div>
+      <div v-else-if="isAnswer(message)" class="msg-assistant">
+        <MarkdownContent :text="message.content" />
+        <div class="action-row">
+          <button @click="copy(message.content)">复制</button>
+          <button :disabled="store.busy" @click="reask">重新回答</button>
+          <button @click="emit('compare', activeId)">加入比较</button>
+          <button v-if="dispatchByMessage.get(message.id)" @click="toggleDetail(message.id)">详情</button>
+        </div>
+        <div v-if="openDetails.has(message.id) && dispatchByMessage.get(message.id)" class="state-block">
+          <div class="meta-line" style="margin: 0 0 6px">{{ metaText(dispatchByMessage.get(message.id)!) }}</div>
+          <div class="small muted">实际发送的提示词：</div>
+          <div class="mono prompt-preview">{{ promptOf(dispatchByMessage.get(message.id)!) }}</div>
+        </div>
+      </div>
+    </template>
+
+    <div v-for="{ view, status } in openDispatches" :key="view.dispatch.id" class="state-block">
+      <template v-if="status === 'waiting_manual' || status === 'manual_pending'">
+        <div class="small muted">此模型走人工通道：把提示词复制到它的网页对话，再把回答粘贴回来。</div>
+        <div class="mono prompt-preview">{{ promptOf(view) }}</div>
+        <div class="row" style="margin-top: 6px">
+          <button class="ghost small" @click="copy(promptOf(view))">复制提示词</button>
+        </div>
+        <textarea v-model="manualText" placeholder="粘贴模型的回答…" rows="3" style="margin-top: 6px" />
+        <div class="row" style="margin-top: 6px">
+          <button class="primary small" :disabled="!manualText" @click="submitManual(view)">保存回复</button>
+          <button class="ghost small" @click="skipManual(view)">跳过</button>
+        </div>
+      </template>
+      <template v-else-if="status.startsWith('failed') || status === 'interrupted'">
+        <div class="err-text small">{{ statusLabel(status) }}<template v-if="view.invocations.at(-1)?.rawError">：{{ view.invocations.at(-1)!.rawError }}</template></div>
+        <div class="row" style="margin-top: 6px">
+          <button class="small" :disabled="store.busy" @click="act(view, api.retry)">重试</button>
+          <button class="small" :disabled="store.busy" @click="act(view, api.fallback)">换下一渠道</button>
+          <button class="small ghost" :disabled="store.busy" @click="act(view, api.cancel)">忽略</button>
+        </div>
+      </template>
+      <template v-else>
+        <span class="muted small">{{ statusLabel(status) }}…</span>
+      </template>
+    </div>
+
+    <div v-if="(branch?.messages ?? []).length === 0 && openDispatches.length === 0" class="muted" style="margin-top: 32px; text-align: center">
+      这是与该模型的独立对话，在下方输入即可开始。
+    </div>
+  </template>
+</template>

@@ -1,34 +1,98 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useConsultationsStore } from '../stores/consultations.ts';
 import { modeLabel } from '../ui/labels.ts';
 import ConsultationList from '../components/ConsultationList.vue';
-import RoundView from '../components/RoundView.vue';
-import Composer from '../components/Composer.vue';
-import ExpertRoster from '../components/ExpertRoster.vue';
-import AnalysisPanel from '../components/AnalysisPanel.vue';
+import ExpertTabs from '../components/ExpertTabs.vue';
+import ThreadView from '../components/ThreadView.vue';
+import ThreadComposer from '../components/ThreadComposer.vue';
+import CompareDrawer from '../components/CompareDrawer.vue';
+import MoreDrawer from '../components/MoreDrawer.vue';
+import ModelPicker from '../components/ModelPicker.vue';
+import { api } from '../api/client.ts';
 
 const props = defineProps<{ id: string }>();
 const store = useConsultationsStore();
-const filter = ref<'all' | 'failed' | 'manual'>('all');
+
+const activeId = ref('');
+const compareOpen = ref(false);
+const comparePreselect = ref<string | undefined>(undefined);
+const moreOpen = ref(false);
+const addOpen = ref(false);
+const addSelection = ref<string[]>([]);
+const scroller = ref<HTMLElement | null>(null);
 
 const detail = computed(() => store.detail);
-const experts = computed(() =>
-  (detail.value?.experts ?? [])
-    .filter((e) => e.expert)
-    .map((e) => ({ id: e.expert!.id, label: e.expert!.label })),
-);
-const lastPrompt = computed(() => {
-  const rounds = detail.value?.rounds ?? [];
-  return rounds.at(-1)?.humanMessage?.content ?? '';
+const memberIds = computed(() => (detail.value?.experts ?? []).filter((e) => e.expert).map((e) => e.expert!.id));
+
+const tabKey = (id: string): string => `polylogue.activeTab.${id}`;
+const scrollKey = (): string => `polylogue.scroll.${props.id}.${activeId.value}`;
+
+function pickDefaultTab(): string {
+  const stored = localStorage.getItem(tabKey(props.id));
+  if (stored && (stored === '__coordinator' || memberIds.value.includes(stored))) return stored;
+  if (detail.value?.consultation.interactionMode === 'agent') return '__coordinator';
+  return memberIds.value[0] ?? '';
+}
+
+async function restoreScroll(): Promise<void> {
+  await nextTick();
+  const el = scroller.value;
+  if (!el) return;
+  const saved = Number(sessionStorage.getItem(scrollKey()));
+  el.scrollTop = Number.isFinite(saved) && saved > 0 ? saved : el.scrollHeight;
+}
+
+function onScroll(): void {
+  const el = scroller.value;
+  if (el) sessionStorage.setItem(scrollKey(), String(el.scrollTop));
+}
+
+function select(id: string): void {
+  activeId.value = id;
+  localStorage.setItem(tabKey(props.id), id);
+  void restoreScroll();
+}
+
+async function load(id: string): Promise<void> {
+  await store.open(id);
+  activeId.value = pickDefaultTab();
+  void restoreScroll();
+}
+onMounted(() => void load(props.id));
+watch(() => props.id, (id) => void load(id));
+onUnmounted(() => store.close());
+
+// New answers keep the reader anchored at the bottom when they were already there.
+watch(() => detail.value?.rounds.flatMap((r) => r.dispatches.map((d) => d.assistantMessage?.id ?? '')).join(','), async () => {
+  const el = scroller.value;
+  if (!el) return;
+  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+  if (nearBottom) {
+    await nextTick();
+    el.scrollTop = el.scrollHeight;
+  }
 });
 
-function load(id: string): void {
-  void store.open(id);
+function openCompare(preselect?: string): void {
+  comparePreselect.value = preselect;
+  compareOpen.value = true;
 }
-onMounted(() => load(props.id));
-watch(() => props.id, (id) => load(id));
-onUnmounted(() => store.close());
+function jumpToThread(expertId: string): void {
+  compareOpen.value = false;
+  select(expertId);
+}
+function openAdd(): void {
+  addSelection.value = [...memberIds.value];
+  addOpen.value = true;
+}
+async function closeAdd(): Promise<void> {
+  addOpen.value = false;
+  const additions = addSelection.value.filter((id) => !memberIds.value.includes(id));
+  if (additions.length > 0 && detail.value) {
+    await store.run(() => api.addExperts(detail.value!.consultation.id, additions));
+  }
+}
 </script>
 
 <template>
@@ -36,35 +100,32 @@ onUnmounted(() => store.close());
     <div class="col-left"><ConsultationList /></div>
 
     <div class="col-center" style="display: flex; flex-direction: column">
-      <div v-if="detail" style="flex: 1; overflow-y: auto">
-        <div class="conversation">
+      <template v-if="detail">
+        <div class="conversation" style="padding-bottom: 0; width: 100%">
           <div class="spread">
-            <h3 style="margin: 0">{{ detail.consultation.title }}</h3>
-            <span class="badge info">{{ modeLabel(detail.consultation.interactionMode) }}</span>
+            <h3 style="margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ detail.consultation.title }}</h3>
+            <span class="row" style="flex-wrap: nowrap">
+              <span class="badge info">{{ modeLabel(detail.consultation.interactionMode) }}</span>
+              <button class="small" @click="openCompare()">比较回答</button>
+              <button class="small ghost" @click="moreOpen = true">⋯ 工具</button>
+            </span>
           </div>
-          <div v-if="detail.consultation.sharedMaterial" class="small muted" style="margin: 4px 0">
-            共享材料 {{ detail.consultation.sharedMaterial.length }} 字
-          </div>
-          <RoundView v-for="r in detail.rounds" :key="r.round.id" :round="r" :filter="filter" />
-          <div v-if="detail.rounds.length === 0" class="muted" style="margin-top: 32px; text-align: center">
-            还没有轮次——在下方发出第一条消息。
+          <ExpertTabs :detail="detail" :active-id="activeId" @select="select" @add="openAdd" />
+        </div>
+
+        <div ref="scroller" style="flex: 1; overflow-y: auto" @scroll.passive="onScroll">
+          <div class="conversation" style="padding-top: 8px">
+            <ThreadView :detail="detail" :active-id="activeId" @compare="openCompare" />
           </div>
         </div>
-      </div>
+
+        <ThreadComposer :detail="detail" :active-id="activeId" />
+      </template>
       <div v-else class="pad muted">载入中…</div>
-
-      <Composer
-        v-if="detail"
-        :consultation-id="detail.consultation.id"
-        :mode="detail.consultation.interactionMode"
-        :experts="experts"
-        :last-prompt="lastPrompt"
-      />
     </div>
 
-    <div class="col-right" v-if="detail">
-      <ExpertRoster :detail="detail" v-model="filter" />
-      <AnalysisPanel :detail="detail" />
-    </div>
+    <CompareDrawer v-if="compareOpen && detail" :detail="detail" :preselect="comparePreselect" @close="compareOpen = false" @open="jumpToThread" />
+    <MoreDrawer v-if="moreOpen && detail" :detail="detail" @close="moreOpen = false" />
+    <ModelPicker v-if="addOpen" v-model="addSelection" title="添加模型到本对话" @close="closeAdd" />
   </div>
 </template>

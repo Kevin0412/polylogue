@@ -175,5 +175,36 @@ label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px
 .md-content hr { border: none; border-top: 1px solid var(--border); margin: 1em 0; }
 .md-content img { max-width: 100%; }
 
+/* Model tabs — one independent chat thread per tab. */
+.tabbar { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 8px; align-items: center; scrollbar-width: thin; }
+.tab { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; white-space: nowrap; font-size: 13px; color: var(--muted); flex-shrink: 0; }
+.tab:hover { background: var(--surface-2); }
+.tab.active { color: var(--accent); border-color: var(--accent); background: var(--accent-weak); }
+.tab .sub { font-size: 11px; opacity: 0.85; }
+
+/* Thread messages. */
+.msg-assistant { margin: 10px 0 2px; }
+.action-row { display: flex; gap: 2px; align-items: center; margin: 2px 0 14px; }
+.action-row button { border: none; background: transparent; color: var(--muted); font-size: 12px; padding: 2px 8px; border-radius: 6px; }
+.action-row button:hover { background: var(--surface-2); color: var(--text); }
+.state-block { border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); padding: 10px 14px; margin: 10px 0; font-size: 13px; }
+
+/* Right-side drawer for secondary features (picker, compare, tools). */
+.drawer-mask { position: fixed; inset: 0; background: rgb(0 0 0 / 0.28); z-index: 40; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 94vw); background: var(--surface); border-left: 1px solid var(--border); z-index: 41; overflow-y: auto; padding: 18px 20px 28px; }
+.drawer.wide { width: min(960px, 96vw); }
+.drawer h3 { margin-top: 0; }
+
+/* Compare columns share one scroll container, so scrolling is synchronized. */
+.compare-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(280px, 1fr); gap: 14px; align-items: start; }
+.compare-col { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 14px; background: var(--bg); }
+
+/* Home hero. */
+.hero { max-width: 680px; margin: 0 auto; padding: 48px 24px 64px; }
+.hero h2 { font-size: 22px; margin: 0 0 18px; }
+.hero textarea { min-height: 120px; font-size: 15px; }
+.picker-group { margin: 12px 0; }
+.picker-group .head-line { font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
+
 @media (max-width: 1100px) { .col-right { display: none; } }
 @media (max-width: 860px) { .col-left { display: none; } }

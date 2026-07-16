@@ -6,7 +6,18 @@ import type { Channel } from '../../api/types.ts';
 import { readinessLabel } from '../../ui/labels.ts';
 
 const config = useConfigStore();
-const channels = computed(() => config.bundle?.channels ?? []);
+const query = ref('');
+const stateFilter = ref<'all' | 'ready' | 'no_key' | 'disabled'>('all');
+const channels = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  return (config.bundle?.channels ?? []).filter((c) => {
+    if (q && !`${c.label} ${c.adapterType} ${c.baseUrl ?? ''} ${c.secretRef ?? ''}`.toLowerCase().includes(q)) return false;
+    if (stateFilter.value === 'ready') return c.readiness.status === 'ready';
+    if (stateFilter.value === 'no_key') return Boolean(c.secretRef) && c.secretPresent !== true;
+    if (stateFilter.value === 'disabled') return !c.enabled;
+    return true;
+  });
+});
 const adapters = computed(() => config.bundle?.adapters ?? []);
 const adding = ref(false);
 const busy = ref('');
@@ -61,10 +72,21 @@ function readinessClass(s: string): string {
 </script>
 
 <template>
-  <div class="spread"><h3>渠道</h3><button class="small" @click="adding ? cancelEdit() : adding = true">{{ adding ? '关闭编辑器' : '+ 新增渠道' }}</button></div>
+  <div class="spread"><h3>渠道</h3><button class="small" @click="adding ? cancelEdit() : adding = true">+ 新增渠道</button></div>
   <p class="muted small">API key 存在环境变量或 <span class="mono">config/secrets.local.json</span> 中，这里只引用名字，绝不保存明文。</p>
+  <div class="row" style="margin-bottom: 8px">
+    <input v-model="query" placeholder="搜索渠道 / 适配器 / 地址…" style="max-width: 280px" />
+    <select v-model="stateFilter" style="max-width: 140px">
+      <option value="all">全部状态</option>
+      <option value="ready">就绪</option>
+      <option value="no_key">缺密钥</option>
+      <option value="disabled">已停用</option>
+    </select>
+    <span class="small muted">{{ channels.length }} 个</span>
+  </div>
 
-  <div v-if="adding" class="card"><div class="body" style="border-top: none">
+  <template v-if="adding"><div class="drawer-mask" @click="cancelEdit()"></div><div class="drawer">
+    <div class="spread"><h3>{{ editingId ? '编辑渠道' : '新增渠道' }}</h3><button class="ghost" @click="cancelEdit()">关闭</button></div>
     <div class="row">
       <div style="flex: 1"><label>名称</label><input v-model="form.label" /></div>
       <div style="flex: 1"><label>适配器</label><select v-model="form.adapterType"><option v-for="a in adapters" :key="a" :value="a">{{ a }}</option></select></div>
@@ -79,8 +101,9 @@ function readinessClass(s: string): string {
     <label>能力</label>
     <div class="row"><span v-for="key in capabilityKeys" :key="key" class="chip" :class="{ on: form.capabilities[key] }" @click="form.capabilities[key] = !form.capabilities[key]">{{ key }}</span></div>
     <button class="primary small" style="margin-top: 8px" :disabled="!form.label" @click="create">{{ editingId ? '保存渠道' : '创建' }}</button>
-  </div></div>
-  <div v-if="error" class="err-text small">{{ error }}</div>
+    <div v-if="error" class="err-text small" style="margin-top: 6px">{{ error }}</div>
+  </div></template>
+  <div v-if="error && !adding" class="err-text small">{{ error }}</div>
 
   <table class="table">
     <thead><tr><th>渠道</th><th>适配器</th><th>就绪状态</th><th>密钥</th><th>启用</th><th></th></tr></thead>
