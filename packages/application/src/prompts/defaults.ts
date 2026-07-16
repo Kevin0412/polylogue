@@ -83,19 +83,19 @@ Respond with ONLY a JSON object (no fences):
   branch_digest: {
     label: 'Branch Digest',
     description: 'Summarizes one expert branch, tracking stance evolution with message refs.',
-    content: `Summarize this single expert's conversation branch. Track how their position evolved. Cite specific message ids. Do not assume the majority view is correct.
+    content: `Summarize this single expert's conversation branch. Track how their position evolved. Cite specific message ids. Do not assume the majority view is correct. Write every value in the same language as the user’s question and material (e.g. Chinese question → Chinese analysis).
 
 Expert: {{expertLabel}} ({{expertId}})
 Branch transcript (each entry is [messageId role]: content):
 {{transcript}}
 
-Respond with ONLY a JSON object (no fences):
+Respond with ONLY a JSON object (no fences). Every string value must be written in the language of the user input above — 中文输入必须输出中文:
 {"initialJudgment": "...", "development": "...", "revisionsAfterChallenge": ["..."], "finalPositions": ["..."], "retractedOrWeakened": ["..."], "uniqueObservations": ["..."], "citedEvidence": [{"messageId": "...", "quote": "..."}], "uncertainties": ["..."], "possibleIssues": ["..."], "messageRefs": ["..."]}`,
   },
   cross_expert_analysis: {
     label: 'Cross-Expert Analysis',
     description: 'Compares experts in a round: consensus, disagreement, unique/redundant, risk.',
-    content: `Compare the expert replies below. Separate genuine model differences from differences caused by different prompts. Preserve valuable minority observations — do not drop them for not being consensus. Trace each point back to expert ids / message ids.
+    content: `Compare the expert replies below. Separate genuine model differences from differences caused by different prompts. Preserve valuable minority observations — do not drop them for not being consensus. Trace each point back to expert ids / message ids. Write every value in the same language as the user’s question and material (e.g. Chinese question → Chinese analysis).
 
 User focus:
 """
@@ -105,13 +105,13 @@ User focus:
 Expert replies (each headed by [expertId expertLabel] and message ids):
 {{expertReplies}}
 
-Respond with ONLY a JSON object (no fences):
+Respond with ONLY a JSON object (no fences). Every string value must be written in the language of the user input above — 中文输入必须输出中文:
 {"consensus": ["..."], "disagreements": ["..."], "uniqueInsights": ["..."], "redundancies": ["..."], "informationGain": ["..."], "styleDifferences": ["..."], "answeredTheQuestion": ["..."], "genericAnswers": ["..."], "promptInducedDivergence": ["..."]}`,
   },
   checkpoint: {
     label: 'Checkpoint',
     description: 'Closes a stage (not the session): locks positions, records open questions.',
-    content: `Produce a stage checkpoint for this consultation. This closes the current stage but NOT the session. Lock each expert's current stance and capture what remains open.
+    content: `Produce a stage checkpoint for this consultation. This closes the current stage but NOT the session. Lock each expert's current stance and capture what remains open. Write every value in the same language as the user’s question and material (e.g. Chinese question → Chinese analysis).
 
 Goal / focus:
 """
@@ -124,13 +124,13 @@ Branch digests:
 Cross-expert analysis:
 {{crossAnalysis}}
 
-Respond with ONLY a JSON object (no fences):
+Respond with ONLY a JSON object (no fences). Every string value must be written in the language of the user input above — 中文输入必须输出中文:
 {"consensus": "...", "disagreements": "...", "perExpertStance": {"expertId": "stance"}, "uniqueInsights": ["..."], "redundantClusters": ["..."], "possibleOverreach": ["..."], "evidenceLedger": [{"claim": "...", "supportingExperts": [], "opposingExperts": [], "material": [], "responseRefs": [], "confidence": "...", "toVerify": []}], "openQuestions": ["..."], "suggestedNextDirections": ["..."], "branchPositions": {}, "handoffContext": "..."}`,
   },
   handoff: {
     label: 'Handoff Context',
     description: 'Compact, faithful context for another agent (Claude Code / Codex).',
-    content: `Produce a compact handoff for another AI agent to continue this task. Be faithful — do not distort. Mark what is confirmed vs still contested. Include enough evidence references to be actionable.
+    content: `Produce a compact handoff for another AI agent to continue this task. Be faithful — do not distort. Mark what is confirmed vs still contested. Include enough evidence references to be actionable. Write every value in the same language as the user’s question and material (e.g. Chinese question → Chinese analysis).
 
 Goal:
 """
@@ -145,7 +145,7 @@ Material summary source:
 Findings so far (digests + analysis + checkpoints):
 {{findings}}
 
-Respond with ONLY a JSON object (no fences):
+Respond with ONLY a JSON object (no fences). Every string value must be written in the language of the user input above — 中文输入必须输出中文:
 {"originalGoal": "...", "materialSummary": "...", "confirmedConclusions": ["..."], "importantDisagreements": ["..."], "uniqueInsights": ["..."], "risks": ["..."], "stagePosition": "...", "recommendedNextSteps": ["..."], "keyMessageRefs": ["..."]}`,
   },
   structured_output_repair: {

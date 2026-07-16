@@ -100,14 +100,22 @@ async function send(): Promise<void> {
       perRoundBudgetUsd: advanced.perRoundBudgetUsd ?? null,
     });
     for (const attachment of attachments.value) await api.createAttachment(created.id, attachment);
+    // Fire the round and navigate immediately — models can take tens of seconds,
+    // and the thread page shows live progress over SSE.
+    const message = question.value;
+    const reportError = (err: unknown): void => {
+      store.error = err instanceof Error ? err.message : String(err);
+    };
     if (advanced.mode === 'agent') {
-      await api.agentRound(created.id, question.value);
+      store.noteOutgoing(created.id, message, ['__coordinator']);
+      void api.agentRound(created.id, message).catch(reportError);
     } else {
-      await api.broadcast(created.id, {
-        prompt: question.value,
+      store.noteOutgoing(created.id, message, [...selected.value]);
+      void api.broadcast(created.id, {
+        prompt: message,
         expertIds: selected.value,
         strategy: selected.value.length === 1 ? 'single' : 'verbatim_broadcast',
-      });
+      }).catch(reportError);
     }
     localStorage.setItem(LAST_EXPERTS_KEY, JSON.stringify(selected.value));
     await router.push(`/c/${created.id}`);

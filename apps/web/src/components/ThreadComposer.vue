@@ -67,21 +67,25 @@ async function addFiles(event: Event): Promise<void> {
   input.value = '';
 }
 
-async function send(): Promise<void> {
-  if (!canSend.value || store.busy) return;
+function send(): void {
+  if (!canSend.value) return;
   const id = props.detail.consultation.id;
+  const message = text.value;
   if (isCoordinator.value) {
-    await store.run(() => api.agentRound(id, text.value));
+    store.noteOutgoing(id, message, ['__coordinator']);
+    store.send(() => api.agentRound(id, message));
   } else if (perExpert.value && targets.value.length > 1) {
-    await store.run(() => api.manualRound(id, {
-      strategy: 'specialized',
-      dispatches: targets.value.map((expertId) => ({ expertId, prompt: specialized.value[expertId] })),
-    }));
+    const dispatches = targets.value.map((expertId) => ({ expertId, prompt: specialized.value[expertId] }));
+    store.send(() => api.manualRound(id, { strategy: 'specialized', dispatches }));
     specialized.value = {};
   } else if (targets.value.length === 1) {
-    await store.run(() => api.askExpert(id, targets.value[0]!, text.value));
+    const target = targets.value[0]!;
+    store.noteOutgoing(id, message, [target]);
+    store.send(() => api.askExpert(id, target, message));
   } else {
-    await store.run(() => api.broadcast(id, { prompt: text.value, expertIds: targets.value, strategy: 'verbatim_broadcast' }));
+    const expertIds = [...targets.value];
+    store.noteOutgoing(id, message, expertIds);
+    store.send(() => api.broadcast(id, { prompt: message, expertIds, strategy: 'verbatim_broadcast' }));
   }
   text.value = '';
 }
@@ -109,7 +113,7 @@ async function send(): Promise<void> {
         <div class="row" style="margin-top: 8px">
           <span class="small muted">{{ targetText }}</span>
           <span class="grow"></span>
-          <button class="primary" :disabled="!canSend || store.busy" @click="send">发送</button>
+          <button class="primary" :disabled="!canSend" @click="send">发送</button>
         </div>
       </template>
       <div v-else class="composer-box">
@@ -126,7 +130,7 @@ async function send(): Promise<void> {
           <span class="small muted">{{ targetText }}</span>
           <span v-if="store.error" class="err-text small">{{ store.error }}</span>
           <span class="grow"></span>
-          <button class="primary" :disabled="!canSend || store.busy" @click="send">发送</button>
+          <button class="primary" :disabled="!canSend" @click="send">发送</button>
         </div>
       </div>
     </div>

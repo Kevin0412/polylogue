@@ -71,30 +71,47 @@ export const evidenceRefSchema = z.object({
   quote: z.string().default(''),
 });
 
+/**
+ * Analysis models frequently return traceable objects ({expert, msgId, insight…})
+ * where plain prose was asked for. That extra provenance is exactly what plan §10
+ * wants — accept both shapes instead of discarding the structured result.
+ */
+export const looseItemSchema = z.union([z.string(), z.record(z.string(), z.unknown())]);
+export type LooseItem = z.infer<typeof looseItemSchema>;
+/** Coerce the scalar shapes models actually emit (bare string, boolean, null) into a list. */
+const looseList = () =>
+  z.preprocess((value) => {
+    if (value == null) return [];
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string') return value.trim() ? [value] : [];
+    if (typeof value === 'object') return [value];
+    return [];
+  }, z.array(looseItemSchema).default([]));
+
 export const branchDigestSchema = z.object({
   initialJudgment: z.string().default(''),
   development: z.string().default(''),
-  revisionsAfterChallenge: z.array(z.string()).default([]),
-  finalPositions: z.array(z.string()).default([]),
-  retractedOrWeakened: z.array(z.string()).default([]),
-  uniqueObservations: z.array(z.string()).default([]),
+  revisionsAfterChallenge: looseList(),
+  finalPositions: looseList(),
+  retractedOrWeakened: looseList(),
+  uniqueObservations: looseList(),
   citedEvidence: z.array(evidenceRefSchema).default([]),
-  uncertainties: z.array(z.string()).default([]),
-  possibleIssues: z.array(z.string()).default([]),
+  uncertainties: looseList(),
+  possibleIssues: looseList(),
   messageRefs: z.array(z.string()).default([]),
 });
 export type BranchDigest = z.infer<typeof branchDigestSchema>;
 
 export const crossExpertAnalysisSchema = z.object({
-  consensus: z.array(z.string()).default([]),
-  disagreements: z.array(z.string()).default([]),
-  uniqueInsights: z.array(z.string()).default([]),
-  redundancies: z.array(z.string()).default([]),
-  informationGain: z.array(z.string()).default([]),
-  styleDifferences: z.array(z.string()).default([]),
-  answeredTheQuestion: z.array(z.string()).default([]),
-  genericAnswers: z.array(z.string()).default([]),
-  promptInducedDivergence: z.array(z.string()).default([]),
+  consensus: looseList(),
+  disagreements: looseList(),
+  uniqueInsights: looseList(),
+  redundancies: looseList(),
+  informationGain: looseList(),
+  styleDifferences: looseList(),
+  answeredTheQuestion: looseList(),
+  genericAnswers: looseList(),
+  promptInducedDivergence: looseList(),
 });
 export type CrossExpertAnalysis = z.infer<typeof crossExpertAnalysisSchema>;
 
@@ -116,13 +133,13 @@ export type EvidenceLedger = z.infer<typeof evidenceLedgerSchema>;
 export const checkpointSchema = z.object({
   consensus: z.string().default(''),
   disagreements: z.string().default(''),
-  perExpertStance: z.record(z.string(), z.string()).default({}),
-  uniqueInsights: z.array(z.string()).default([]),
-  redundantClusters: z.array(z.string()).default([]),
-  possibleOverreach: z.array(z.string()).default([]),
+  perExpertStance: z.record(z.string(), looseItemSchema).default({}),
+  uniqueInsights: looseList(),
+  redundantClusters: looseList(),
+  possibleOverreach: looseList(),
   evidenceLedger: z.array(evidenceLedgerEntrySchema).default([]),
-  openQuestions: z.array(z.string()).default([]),
-  suggestedNextDirections: z.array(z.string()).default([]),
+  openQuestions: looseList(),
+  suggestedNextDirections: looseList(),
   branchPositions: z.record(z.string(), z.string()).default({}),
   handoffContext: z.string().default(''),
 });
@@ -131,12 +148,12 @@ export type CheckpointData = z.infer<typeof checkpointSchema>;
 export const handoffSchema = z.object({
   originalGoal: z.string().default(''),
   materialSummary: z.string().default(''),
-  confirmedConclusions: z.array(z.string()).default([]),
-  importantDisagreements: z.array(z.string()).default([]),
-  uniqueInsights: z.array(z.string()).default([]),
-  risks: z.array(z.string()).default([]),
+  confirmedConclusions: looseList(),
+  importantDisagreements: looseList(),
+  uniqueInsights: looseList(),
+  risks: looseList(),
   stagePosition: z.string().default(''),
-  recommendedNextSteps: z.array(z.string()).default([]),
+  recommendedNextSteps: looseList(),
   keyMessageRefs: z.array(z.string()).default([]),
 });
 export type HandoffContext = z.infer<typeof handoffSchema>;

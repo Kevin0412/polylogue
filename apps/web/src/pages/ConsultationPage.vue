@@ -17,6 +17,7 @@ const store = useConsultationsStore();
 const activeId = ref('');
 const compareOpen = ref(false);
 const comparePreselect = ref<string | undefined>(undefined);
+const compareRound = ref<string | undefined>(undefined);
 const moreOpen = ref(false);
 const addOpen = ref(false);
 const addSelection = ref<string[]>([]);
@@ -74,8 +75,9 @@ watch(() => detail.value?.rounds.flatMap((r) => r.dispatches.map((d) => d.assist
   }
 });
 
-function openCompare(preselect?: string): void {
+function openCompare(preselect?: string, round?: string): void {
   comparePreselect.value = preselect;
+  compareRound.value = round;
   compareOpen.value = true;
 }
 function jumpToThread(expertId: string): void {
@@ -124,7 +126,7 @@ async function closeAdd(): Promise<void> {
       <div v-else class="pad muted">载入中…</div>
     </div>
 
-    <CompareDrawer v-if="compareOpen && detail" :detail="detail" :preselect="comparePreselect" @close="compareOpen = false" @open="jumpToThread" />
+    <CompareDrawer v-if="compareOpen && detail" :detail="detail" :preselect="comparePreselect" :round="compareRound" @close="compareOpen = false" @open="jumpToThread" />
     <MoreDrawer v-if="moreOpen && detail" :detail="detail" @close="moreOpen = false" />
     <ModelPicker v-if="addOpen" v-model="addSelection" title="添加模型到本对话" @close="closeAdd" />
   </div>

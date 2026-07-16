@@ -8,7 +8,7 @@ import { costTypeLabel, statusLabel, strategyLabel } from '../ui/labels.ts';
 import MarkdownContent from './MarkdownContent.vue';
 
 const props = defineProps<{ detail: ConsultationDetail; activeId: string }>();
-const emit = defineEmits<{ compare: [string] }>();
+const emit = defineEmits<{ compare: [string, string?] }>();
 const store = useConsultationsStore();
 const config = useConfigStore();
 const manualText = ref('');
@@ -57,24 +57,22 @@ function toggleDetail(id: string): void {
   else next.add(id);
   openDetails.value = next;
 }
-async function reask(): Promise<void> {
+function reask(): void {
   const lastUser = [...(branch.value?.messages ?? [])].reverse().find((m) => m.role === 'user');
   if (!lastUser) return;
-  await store.run(() => api.askExpert(props.detail.consultation.id, props.activeId, lastUser.content));
+  store.send(() => api.askExpert(props.detail.consultation.id, props.activeId, lastUser.content));
 }
-async function act(view: DispatchView, fn: (id: string) => Promise<unknown>): Promise<void> {
+function act(view: DispatchView, fn: (id: string) => Promise<unknown>): void {
   const latest = view.invocations.at(-1);
-  if (latest) await store.run(() => fn(latest.id));
+  if (latest) store.send(() => fn(latest.id));
 }
 async function submitManual(view: DispatchView): Promise<void> {
   const roundId = view.dispatch.roundId;
   const isLastPending = props.detail.pendingManual.filter((d) => d.roundId === roundId).length <= 1;
-  await store.run(async () => {
-    await api.manualReply(view.dispatch.id, manualText.value);
-    if (view.dispatch.generatedBy === 'internal_coordinator' && isLastPending) {
-      await api.resynthesize(view.dispatch.consultationId, roundId);
-    }
-  });
+  await store.run(() => api.manualReply(view.dispatch.id, manualText.value));
+  if (view.dispatch.generatedBy === 'internal_coordinator' && isLastPending) {
+    store.send(() => api.resynthesize(view.dispatch.consultationId, roundId));
+  }
   manualText.value = '';
 }
 async function skipManual(view: DispatchView): Promise<void> {
@@ -82,12 +80,10 @@ async function skipManual(view: DispatchView): Promise<void> {
   if (!latest) return;
   const roundId = view.dispatch.roundId;
   const isLastPending = props.detail.pendingManual.filter((d) => d.roundId === roundId).length <= 1;
-  await store.run(async () => {
-    await api.cancel(latest.id);
-    if (view.dispatch.generatedBy === 'internal_coordinator' && isLastPending) {
-      await api.resynthesize(view.dispatch.consultationId, roundId);
-    }
-  });
+  await store.run(() => api.cancel(latest.id));
+  if (view.dispatch.generatedBy === 'internal_coordinator' && isLastPending) {
+    store.send(() => api.resynthesize(view.dispatch.consultationId, roundId));
+  }
 }
 
 // Coordinator thread (agent mode): user turns, plans, syntheses.
@@ -115,6 +111,18 @@ function promptOf(view: DispatchView): string {
 function isAnswer(message: Message): boolean {
   return message.role === 'assistant';
 }
+
+/** The just-sent message, echoed instantly until the server row shows up. */
+const pendingText = computed(() => {
+  const o = store.outgoing;
+  if (!o || o.consultationId !== props.detail.consultation.id) return null;
+  if (Date.now() - o.at > 120_000) return null;
+  if (!o.expertIds.includes(props.activeId)) return null;
+  const contents = props.activeId === '__coordinator'
+    ? agentRounds.value.map((entry) => entry.human?.content)
+    : (branch.value?.messages ?? []).filter((m) => m.role === 'user').map((m) => m.content);
+  return contents.includes(o.text) ? null : o.text;
+});
 </script>
 
 <template>
@@ -134,7 +142,7 @@ function isAnswer(message: Message): boolean {
           <div v-for="item in entry.plan?.dispatches ?? []" :key="item.expertId" class="small" style="padding: 2px 0">
             <strong>{{ config.expertLabel(item.expertId) }}</strong> · {{ item.purpose || '常规咨询' }}
           </div>
-          <button v-if="entry.awaitingApproval" class="primary small" :disabled="store.busy" style="margin-top: 8px" @click="store.run(() => api.executeAgentPlan(detail.consultation.id, entry.round.round.id))">批准并执行</button>
+          <button v-if="entry.awaitingApproval" class="primary small" style="margin-top: 8px" @click="store.send(() => api.executeAgentPlan(detail.consultation.id, entry.round.round.id))">批准并执行</button>
         </div>
       </details>
 
@@ -143,7 +151,12 @@ function isAnswer(message: Message): boolean {
         <MarkdownContent :text="entry.synthesis.content" />
       </div>
     </div>
-    <div v-if="agentRounds.length === 0" class="muted" style="margin-top: 32px; text-align: center">向协调者提问，它会规划并调用模型，再综合回答。</div>
+    <div v-if="pendingText != null" class="msg-user pending">{{ pendingText }}</div>
+    <div v-if="pendingText != null" class="state-block">
+      <span class="typing"><i></i><i></i><i></i></span>
+      <span class="muted small" style="margin-left: 8px">已发出，等待回应…</span>
+    </div>
+    <div v-if="agentRounds.length === 0 && pendingText == null" class="muted" style="margin-top: 32px; text-align: center">向协调者提问，它会规划并调用模型，再综合回答。</div>
   </template>
 
   <!-- One model's independent thread -->
@@ -154,8 +167,8 @@ function isAnswer(message: Message): boolean {
         <MarkdownContent :text="message.content" />
         <div class="action-row">
           <button @click="copy(message.content)">复制</button>
-          <button :disabled="store.busy" @click="reask">重新回答</button>
-          <button @click="emit('compare', activeId)">加入比较</button>
+          <button @click="reask">重新回答</button>
+          <button @click="emit('compare', activeId, dispatchByMessage.get(message.id)?.dispatch.roundId)">对比</button>
           <button v-if="dispatchByMessage.get(message.id)" @click="toggleDetail(message.id)">详情</button>
         </div>
         <div v-if="openDetails.has(message.id) && dispatchByMessage.get(message.id)" class="state-block">
@@ -182,17 +195,24 @@ function isAnswer(message: Message): boolean {
       <template v-else-if="status.startsWith('failed') || status === 'interrupted'">
         <div class="err-text small">{{ statusLabel(status) }}<template v-if="view.invocations.at(-1)?.rawError">：{{ view.invocations.at(-1)!.rawError }}</template></div>
         <div class="row" style="margin-top: 6px">
-          <button class="small" :disabled="store.busy" @click="act(view, api.retry)">重试</button>
-          <button class="small" :disabled="store.busy" @click="act(view, api.fallback)">换下一渠道</button>
-          <button class="small ghost" :disabled="store.busy" @click="act(view, api.cancel)">忽略</button>
+          <button class="small" @click="act(view, api.retry)">重试</button>
+          <button class="small" @click="act(view, api.fallback)">换下一渠道</button>
+          <button class="small ghost" @click="act(view, api.cancel)">忽略</button>
         </div>
       </template>
       <template v-else>
-        <span class="muted small">{{ statusLabel(status) }}…</span>
+        <span class="typing"><i></i><i></i><i></i></span>
+        <span class="muted small" style="margin-left: 8px">{{ statusLabel(status) }}</span>
       </template>
     </div>
 
-    <div v-if="(branch?.messages ?? []).length === 0 && openDispatches.length === 0" class="muted" style="margin-top: 32px; text-align: center">
+    <div v-if="pendingText != null" class="msg-user pending">{{ pendingText }}</div>
+    <div v-if="pendingText != null && openDispatches.length === 0" class="state-block">
+      <span class="typing"><i></i><i></i><i></i></span>
+      <span class="muted small" style="margin-left: 8px">已发出，等待回应…</span>
+    </div>
+
+    <div v-if="(branch?.messages ?? []).length === 0 && openDispatches.length === 0 && pendingText == null" class="muted" style="margin-top: 32px; text-align: center">
       这是与该模型的独立对话，在下方输入即可开始。
     </div>
   </template>

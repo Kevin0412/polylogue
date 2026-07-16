@@ -1,28 +1,31 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { ConsultationDetail } from '../api/types.ts';
+import { api } from '../api/client.ts';
 import { useConfigStore } from '../stores/config.ts';
+import { useConsultationsStore } from '../stores/consultations.ts';
 import MarkdownContent from './MarkdownContent.vue';
+import ArtifactCard from './ArtifactCard.vue';
 
-const props = defineProps<{ detail: ConsultationDetail; preselect?: string }>();
+const props = defineProps<{ detail: ConsultationDetail; preselect?: string; round?: string }>();
 const emit = defineEmits<{ close: []; open: [string] }>();
 const config = useConfigStore();
+const store = useConsultationsStore();
 
 /** Rounds that produced at least two answers, newest first. */
 const comparableRounds = computed(() =>
   [...props.detail.rounds]
     .reverse()
-    .map((round) => ({
-      round,
-      answers: round.dispatches.filter((d) => d.assistantMessage),
-    }))
+    .map((round) => ({ round, answers: round.dispatches.filter((d) => d.assistantMessage) }))
     .filter((entry) => entry.answers.length >= 2),
 );
 
-const roundId = ref<string>('');
+const roundId = ref(props.round ?? '');
 const picked = ref<Set<string>>(new Set());
+const summarizing = ref(false);
 
 const current = computed(() => comparableRounds.value.find((entry) => entry.round.round.id === roundId.value) ?? comparableRounds.value[0] ?? null);
+const isLatestRound = computed(() => current.value != null && current.value === comparableRounds.value[0]);
 
 watch(current, (entry) => {
   if (!entry) return;
@@ -37,10 +40,25 @@ watch(current, (entry) => {
 }, { immediate: true });
 
 const columns = computed(() =>
-  (current.value?.answers ?? [])
-    .filter((a) => picked.value.has(a.dispatch.expertId))
-    .slice(0, 4),
+  (current.value?.answers ?? []).filter((a) => picked.value.has(a.dispatch.expertId)).slice(0, 4),
 );
+
+/** Latest cross-model summary artifact, shown inline once generated. */
+const summary = computed(() =>
+  [...props.detail.artifacts]
+    .filter((a) => a.type === 'round_comparison')
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .at(-1) ?? null,
+);
+
+async function summarize(): Promise<void> {
+  summarizing.value = true;
+  try {
+    await store.run(() => api.comparison(props.detail.consultation.id));
+  } finally {
+    summarizing.value = false;
+  }
+}
 
 function toggle(expertId: string): void {
   const next = new Set(picked.value);
@@ -69,6 +87,10 @@ function copy(text: string): void {
             第 {{ entry.round.round.index + 1 }} 轮 · {{ (entry.round.humanMessage?.content ?? '').slice(0, 40) }}
           </option>
         </select>
+        <span class="grow"></span>
+        <button v-if="isLatestRound" class="small" :disabled="summarizing || store.busy" @click="summarize">
+          {{ summarizing ? '总结中…' : '总结这些回答' }}
+        </button>
       </div>
       <div class="row" style="margin-bottom: 10px">
         <span class="small muted">选 2–4 个：</span>
@@ -94,6 +116,11 @@ function copy(text: string): void {
           </div>
           <MarkdownContent :text="answer.assistantMessage!.content" />
         </div>
+      </div>
+
+      <div v-if="summary" style="margin-top: 16px">
+        <div class="small muted" style="margin-bottom: 4px">跨模型总结 · 分析产物，不替代原始回答</div>
+        <ArtifactCard :artifact="summary" :open="true" />
       </div>
     </template>
     <div v-else class="muted" style="margin-top: 24px">还没有可比较的轮次——同一问题至少要有两个模型的回答。</div>

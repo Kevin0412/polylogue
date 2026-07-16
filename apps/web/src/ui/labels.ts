@@ -88,3 +88,43 @@ const READINESS: Record<string, string> = {
 export function readinessLabel(status: string): string {
   return READINESS[status] ?? status;
 }
+
+/** Field names inside structured analysis artifacts (plan §10 vocabulary). */
+const ANALYSIS_FIELD: Record<string, string> = {
+  consensus: '共识',
+  disagreements: '主要分歧',
+  uniqueInsights: '独有观点',
+  redundancies: '高度重复',
+  informationGain: '信息增量',
+  styleDifferences: '风格差异',
+  answeredTheQuestion: '真正回应了问题',
+  genericAnswers: '仅给出通用回答',
+  promptInducedDivergence: '提示词导致的差异（非模型差异）',
+  possibleOverreach: '可能的过度解读',
+  openQuestions: '未决问题',
+  suggestedNextDirections: '建议下一步',
+  nextRoundSuggestions: '下一轮建议',
+  perExpertStance: '各模型当前立场',
+  branchPositions: '各线程停留位置',
+  handoffContext: '移交上下文',
+  evidenceLedger: '证据台账',
+  claims: '证据台账',
+  items: '条目',
+  claim: '论断',
+  supportingExperts: '支持',
+  opposingExperts: '反对',
+  material: '引用材料',
+  responseRefs: '引用回复',
+  confidence: '可信度',
+  toVerify: '待验证',
+  initialJudgement: '初始判断',
+  developments: '后续展开',
+  revisions: '被质疑后的修正',
+  maintained: '仍坚持的观点',
+  retracted: '已撤回或弱化',
+  uncertainties: '不确定性',
+};
+
+export function analysisFieldLabel(key: string): string {
+  return ANALYSIS_FIELD[key] ?? key;
+}
