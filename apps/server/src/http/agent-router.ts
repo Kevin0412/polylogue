@@ -26,5 +26,13 @@ export function createAgentRouter(services: Services): Router {
     }),
   );
 
+  router.post(
+    '/:id/rounds/:roundId/execute',
+    asyncHandler(async (req, res) => {
+      const result = await services.coordinator.executePlannedRound(param(req, 'id'), param(req, 'roundId'));
+      res.json(result);
+    }),
+  );
+
   return router;
 }

@@ -35,11 +35,18 @@ const broadcastInput = z.object({
 });
 
 const askInput = z.object({ prompt: z.string().min(1), stream: z.boolean().optional() });
+const attachmentInput = z.object({
+  kind: z.enum(['text', 'image', 'file']),
+  name: z.string().min(1),
+  mimeType: z.string().nullable().optional(),
+  content: z.string().nullable().optional(),
+  byteSize: z.number().int().nonnegative().nullable().optional(),
+});
 
 function resolveTargets(services: Services, consultationId: string, expertIds?: string[], expertSet?: string): string[] {
   if (expertIds && expertIds.length > 0) return expertIds;
   if (expertSet) return services.experts.resolveSet(expertSet);
-  const members = services.deps.repos.consultations.listExperts(consultationId).map((e) => e.expertId);
+  const members = services.consultations.listExpertIds(consultationId);
   if (members.length === 0) throw new ValidationError('No target experts (consultation has no experts, and none were specified)');
   return members;
 }
@@ -59,6 +66,15 @@ export function createConsultationsRouter(services: Services): Router {
   });
 
   router.get('/:id', (req, res) => res.json(services.read.getDetail(param(req, 'id'))));
+
+  router.get('/:id/attachments', (req, res) => res.json(services.attachments.list(param(req, 'id'))));
+  router.post('/:id/attachments', (req, res) => {
+    res.status(201).json(services.attachments.create(param(req, 'id'), attachmentInput.parse(req.body)));
+  });
+  router.delete('/:id/attachments/:attachmentId', (req, res) => {
+    services.attachments.delete(param(req, 'id'), param(req, 'attachmentId'));
+    res.json({ ok: true });
+  });
 
   router.post('/:id/archive', (req, res) => res.json(services.consultations.archive(param(req, 'id'))));
 

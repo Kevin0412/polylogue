@@ -1,8 +1,9 @@
-import { NotFoundError, ValidationError } from '@polylogue/shared';
-import type { Usage } from '@polylogue/domain';
+import { newId, NotFoundError, ValidationError } from '@polylogue/shared';
+import type { CostType, Usage } from '@polylogue/domain';
 import type { AdapterMessage } from '../../ports/adapter.ts';
 import type { AppDeps } from '../deps.ts';
 import { toChannelConfig, toModelSpec } from '../runtime-config.ts';
+import { estimateCost } from '../cost.ts';
 
 export interface CompleteParams {
   modelId: string;
@@ -10,12 +11,24 @@ export interface CompleteParams {
   messages: AdapterMessage[];
   signal?: AbortSignal;
   timeoutMs?: number;
+  consultationId?: string;
 }
 
 export interface CompleteResult {
   text: string;
   raw: unknown;
   usage: Usage | null;
+  modelId: string;
+  channelId: string;
+  costType: CostType;
+  estimatedCost: number | null;
+}
+
+export type CallAudit = Omit<CompleteResult, 'text' | 'raw'>;
+
+export function toCallAudit(result: CompleteResult): CallAudit {
+  const { text: _text, raw: _raw, ...audit } = result;
+  return audit;
 }
 
 /**
@@ -46,7 +59,20 @@ export class LlmClient {
         channel: toChannelConfig(channel, this.deps.secrets.resolve(channel.secretRef), timeoutMs),
         signal: controller.signal,
       });
-      return { text: result.text, raw: result.raw, usage: result.usage };
+      const estimatedCost = result.estimatedCost ?? estimateCost(result.usage, model, result.costType);
+      const completed = {
+        text: result.text, raw: result.raw, usage: result.usage, modelId: model.id,
+        channelId: channel.id, costType: result.costType, estimatedCost,
+      };
+      if (params.consultationId) {
+        this.deps.repos.usage.save({
+          id: newId('use'), consultationId: params.consultationId, invocationId: null, expertId: null,
+          modelId: model.id, channelId: channel.id, costType: result.costType,
+          inputTokens: result.usage?.inputTokens ?? null, outputTokens: result.usage?.outputTokens ?? null,
+          totalTokens: result.usage?.totalTokens ?? null, estimatedCost, currency: 'USD', createdAt: this.deps.clock.now(),
+        });
+      }
+      return completed;
     } finally {
       clearTimeout(timer);
     }
@@ -62,6 +88,6 @@ export class LlmClient {
     }
     const model = this.deps.repos.models.get(modelId);
     const enabled = this.deps.repos.channels.list().find((c) => c.enabled && c.adapterType !== 'manual' && c.adapterType !== 'fake');
-    return enabled?.id ?? model?.id ?? null;
+    return enabled?.id ?? null;
   }
 }

@@ -11,16 +11,18 @@ import type { AppDeps } from '../deps.ts';
 import type { PromptTemplateService } from '../../prompts/prompt-service.ts';
 import type { SettingsService } from '../settings-service.ts';
 import { LlmClient } from '../agent/llm-client.ts';
+import { toCallAudit, type CallAudit } from '../agent/llm-client.ts';
 import { makeRepairFn, type CoordinatorModel } from '../agent/repair.ts';
 import { parseStructured } from '../agent/structured.ts';
 import { renderReplies, type ReplyView } from '../agent/coordinator-context.ts';
-import { buildArtifact, renderBranchTranscript, type NewArtifact } from './analysis-context.ts';
+import { buildArtifact, renderBranchTranscript, truncateToTokenBudget, type NewArtifact } from './analysis-context.ts';
 
 interface StructuredRun<T> {
   value: T | null;
   raw: string;
   templateVersionId: string;
   error: string | null;
+  call: CallAudit | null;
 }
 
 /**
@@ -35,6 +37,16 @@ export class AnalysisService {
     private readonly settings: SettingsService,
     private readonly llm = new LlmClient(deps),
   ) {}
+
+  listArtifacts(consultationId: string): AnalysisArtifact[] {
+    this.requireConsultation(consultationId);
+    return this.deps.repos.analysis.listByConsultation(consultationId);
+  }
+
+  listCheckpoints(consultationId: string): Checkpoint[] {
+    this.requireConsultation(consultationId);
+    return this.deps.repos.checkpoints.listByConsultation(consultationId);
+  }
 
   async generateBranchDigests(consultationId: string): Promise<AnalysisArtifact[]> {
     this.requireConsultation(consultationId);
@@ -51,8 +63,8 @@ export class AnalysisService {
     const run = await this.runStructured('branch_digest', branchDigestSchema, coord, {
       expertLabel: expert?.label ?? branch.expertId,
       expertId: branch.expertId,
-      transcript: renderBranchTranscript(messages),
-    });
+      transcript: this.budgetContext(renderBranchTranscript(messages)),
+    }, consultationId);
     // Fall back to citing every branch message when the model provided no refs.
     const providedRefs = run.value?.messageRefs ?? [];
     const messageRefs = providedRefs.length > 0 ? providedRefs : messages.map((m) => m.id);
@@ -64,6 +76,7 @@ export class AnalysisService {
       structuredResult: run.value,
       rawResult: run.raw,
       modelId: coord.modelId,
+      channelId: run.call?.channelId ?? coord.channelId,
       templateVersionId: run.templateVersionId,
       sources: [{ sourceType: 'branch', sourceId: branch.id }, ...messageRefs.map((id) => ({ sourceType: 'message' as const, sourceId: id }))],
     });
@@ -76,10 +89,10 @@ export class AnalysisService {
     if (replies.length === 0) throw new ValidationError('No expert replies to compare yet');
     const run = await this.runStructured('cross_expert_analysis', crossExpertAnalysisSchema, coord, {
       userMessage: this.deps.repos.consultations.get(consultationId)?.originPrompt ?? '',
-      expertReplies: renderReplies(replies),
-    });
+      expertReplies: this.budgetContext(renderReplies(replies)),
+    }, consultationId);
     const sources = replies.map((r) => ({ sourceType: 'message' as const, sourceId: r.messageId }));
-    const base = { consultationId, modelId: coord.modelId, templateVersionId: run.templateVersionId, rawResult: run.raw, sources };
+    const base = { consultationId, modelId: coord.modelId, channelId: run.call?.channelId ?? coord.channelId, templateVersionId: run.templateVersionId, rawResult: run.raw, sources };
     const comparison = this.persist({ ...base, type: 'round_comparison', title: 'Round comparison', structuredResult: run.value });
     const v = run.value;
     const derived: AnalysisArtifact[] = v
@@ -102,9 +115,9 @@ export class AnalysisService {
 
     const run = await this.runStructured('checkpoint', checkpointSchema, coord, {
       userGoal: this.deps.repos.consultations.get(consultationId)?.originPrompt ?? '',
-      branchDigests: digestText,
-      crossAnalysis: comparison?.rawResult ?? '(no comparison)',
-    });
+      branchDigests: this.budgetContext(digestText),
+      crossAnalysis: this.budgetContext(comparison?.rawResult ?? '(no comparison)'),
+    }, consultationId);
 
     const branchPositions = this.lockBranchPositions(consultationId);
     const checkpoint: Checkpoint = {
@@ -119,7 +132,7 @@ export class AnalysisService {
     };
     this.deps.repos.checkpoints.save(checkpoint);
 
-    const base = { consultationId, modelId: coord.modelId, templateVersionId: run.templateVersionId, rawResult: run.raw, sources: this.branchSources(consultationId) };
+    const base = { consultationId, modelId: coord.modelId, channelId: run.call?.channelId ?? coord.channelId, templateVersionId: run.templateVersionId, rawResult: run.raw, sources: this.branchSources(consultationId) };
     const artifacts = [this.persist({ ...base, type: 'checkpoint', title: `Checkpoint #${checkpoint.index + 1}`, structuredResult: run.value })];
     const v = run.value;
     if (v) {
@@ -145,9 +158,9 @@ export class AnalysisService {
       .join('\n\n');
     const run = await this.runStructured('handoff', handoffSchema, coord, {
       userGoal: this.deps.repos.consultations.get(consultationId)?.originPrompt ?? '',
-      sharedMaterial: (this.deps.repos.consultations.get(consultationId)?.sharedMaterial ?? '').slice(0, 4000),
-      findings: findings || '(no findings yet)',
-    });
+      sharedMaterial: this.budgetContext(this.deps.repos.consultations.get(consultationId)?.sharedMaterial ?? ''),
+      findings: this.budgetContext(findings || '(no findings yet)'),
+    }, consultationId);
     return this.persist({
       consultationId,
       type: 'handoff_context',
@@ -155,6 +168,7 @@ export class AnalysisService {
       structuredResult: run.value,
       rawResult: run.raw,
       modelId: coord.modelId,
+      channelId: run.call?.channelId ?? coord.channelId,
       templateVersionId: run.templateVersionId,
       sources: this.branchSources(consultationId),
     });
@@ -186,16 +200,20 @@ export class AnalysisService {
     schema: S,
     coord: CoordinatorModel,
     vars: Record<string, string>,
+    consultationId: string,
   ): Promise<StructuredRun<z.infer<S>>> {
     const rendered = this.prompts.render(templateKey, vars);
     let raw = '';
+    let call: CallAudit | null = null;
     try {
-      raw = (await this.llm.complete({ modelId: coord.modelId, channelId: coord.channelId, messages: [{ role: 'user', content: rendered.text }] })).text;
+      const result = await this.llm.complete({ modelId: coord.modelId, channelId: coord.channelId, messages: [{ role: 'user', content: rendered.text }], consultationId });
+      raw = result.text;
+      call = toCallAudit(result);
     } catch (err) {
-      return { value: null, raw: `error: ${err instanceof Error ? err.message : String(err)}`, templateVersionId: rendered.templateVersionId, error: String(err) };
+      return { value: null, raw: `error: ${err instanceof Error ? err.message : String(err)}`, templateVersionId: rendered.templateVersionId, error: String(err), call };
     }
-    const parsed = await parseStructured(schema, raw, `${templateKey} JSON`, makeRepairFn(this.llm, this.prompts, coord));
-    return { value: parsed.ok ? parsed.value : null, raw, templateVersionId: rendered.templateVersionId, error: parsed.ok ? null : parsed.error };
+    const parsed = await parseStructured(schema, raw, `${templateKey} JSON`, makeRepairFn(this.llm, this.prompts, coord, consultationId));
+    return { value: parsed.ok ? parsed.value : null, raw, templateVersionId: rendered.templateVersionId, error: parsed.ok ? null : parsed.error, call };
   }
 
   private persist(input: NewArtifact): AnalysisArtifact {
@@ -227,6 +245,14 @@ export class AnalysisService {
 
   private branchSources(consultationId: string): NewArtifact['sources'] {
     return this.deps.repos.branches.listByConsultation(consultationId).map((b) => ({ sourceType: 'branch' as const, sourceId: b.id }));
+  }
+
+  private budgetContext(text: string): string {
+    const settings = this.settings.getAnalysis();
+    const budget = settings.allowFullRawAccess
+      ? settings.perArtifactContextBudget
+      : Math.min(settings.perArtifactContextBudget, 4000);
+    return truncateToTokenBudget(text, budget);
   }
 
   private modelFor(configured: string | null): CoordinatorModel {

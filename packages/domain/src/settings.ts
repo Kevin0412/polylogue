@@ -43,6 +43,9 @@ export interface GeneralSettings {
   costCurrency: string;
   allowAutoPremium: boolean;
   manualFallbackEnabled: boolean;
+  contextRecentMessages: number;
+  contextHistoryTokenBudget: number;
+  contextIncludeBranchDigest: boolean;
 }
 
 /** The full settings bundle returned by GET /api/config. */
@@ -97,6 +100,9 @@ export function defaultGeneralSettings(): GeneralSettings {
     costCurrency: 'USD',
     allowAutoPremium: false,
     manualFallbackEnabled: true,
+    contextRecentMessages: 12,
+    contextHistoryTokenBudget: 60000,
+    contextIncludeBranchDigest: true,
   };
 }
 

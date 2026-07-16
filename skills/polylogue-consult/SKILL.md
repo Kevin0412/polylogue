@@ -50,6 +50,8 @@ model answers well. A dozen near-identical answers is waste, not signal.
    the **raw** responses plus any pending manual tasks. This is the fast path.
 2. Or granular: `create_consultation` → `broadcast` / `run_manual_round` /
    `ask_expert` → `get_expert_responses`.
+   For internal-agent rounds, `run_agent_round` may return an approval pause; inspect
+   the plan and call `execute_agent_plan` only when it should run.
 3. `get_expert_responses` — always read the **raw** per-branch answers. They are the
    authoritative evidence.
 4. `generate_analysis_artifacts` / `get_comparison` — consensus, disagreements,
@@ -65,7 +67,8 @@ Some experts have no API and fall back to **manual web import**. When
 
 - Show the user the `prompt` to copy into that model's web app.
 - Collect the reply and call `submit_manual_reply` with the `dispatchId`.
-- Then continue: `get_expert_responses`, and in agent mode re-synthesize.
+- Then continue: `get_expert_responses`; after all manual tasks in an agent round are
+  complete or skipped, call `resynthesize_agent_round`.
 
 Never let one manual expert block the whole consultation — proceed with the experts
 that answered and fold the manual one in when its reply arrives.

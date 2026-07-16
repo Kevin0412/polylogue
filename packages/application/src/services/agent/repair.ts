@@ -11,6 +11,7 @@ export function makeRepairFn(
   llm: LlmClient,
   prompts: PromptTemplateService,
   coord: CoordinatorModel,
+  consultationId?: string,
 ): (raw: string, schemaHint: string) => Promise<string> {
   return async (raw, schemaHint) => {
     const rendered = prompts.render('structured_output_repair', { raw, schemaHint });
@@ -18,6 +19,7 @@ export function makeRepairFn(
       modelId: coord.modelId,
       channelId: coord.channelId,
       messages: [{ role: 'user', content: rendered.text }],
+      consultationId,
     });
     return result.text;
   };

@@ -79,6 +79,48 @@ describe('manual mode — roster & branches', () => {
     expect(byExpert.get(a.id)).toBe('Task for A');
     expect(byExpert.get(b.id)).toBe('Task for B');
   });
+
+  it('stores text attachments once and includes their stable references in the actual prompt', async () => {
+    const rt = makeRuntime();
+    const expert = seedFakeExpert(rt);
+    const consultation = rt.services.consultations.create({ title: 'Attached', interactionMode: 'manual', expertIds: [expert.id] });
+    const attachment = rt.services.attachments.create(consultation.id, {
+      kind: 'text', name: 'notes.md', mimeType: 'text/markdown', content: 'A uniquely attached observation.', byteSize: 32,
+    });
+
+    const result = await rt.services.manualRounds.askExpert(consultation.id, expert.id, 'Review the material');
+    const invocation = rt.repos.invocations.listByDispatch(result.dispatches[0]!.id)[0]!;
+
+    expect(invocation.actualPrompt).toContain(`Attachment ${attachment.id}: notes.md`);
+    expect(invocation.actualPrompt).toContain('A uniquely attached observation.');
+    expect(invocation.requestMetadata.attachmentIds).toEqual([attachment.id]);
+    expect(invocation.requestMetadata.sourceMessageIds).toHaveLength(1);
+    expect(invocation.requestMetadata.estimatedInputTokens).toEqual(expect.any(Number));
+    expect(rt.services.read.getDetail(consultation.id).attachments).toEqual([attachment]);
+  });
+
+  it('bounds replayed branch history and audits the digest used for a later turn', async () => {
+    const rt = makeRuntime();
+    rt.services.settings.updateGeneral({ contextRecentMessages: 2, contextHistoryTokenBudget: 1000 });
+    const expert = seedFakeExpert(rt);
+    const consultation = rt.services.consultations.create({ title: 'Bounded', interactionMode: 'manual', expertIds: [expert.id] });
+
+    await rt.services.manualRounds.askExpert(consultation.id, expert.id, 'Opening goal');
+    await rt.services.manualRounds.askExpert(consultation.id, expert.id, 'Middle turn');
+    const branch = rt.repos.branches.getByExpert(consultation.id, expert.id)!;
+    rt.repos.analysis.save({
+      id: 'art_digest_for_context', consultationId: consultation.id, type: 'branch_digest', roundId: null,
+      branchId: branch.id, title: 'Digest', structuredResult: {}, rawResult: 'Earlier branch position summarized.',
+      generatorModelId: null, generatorChannelId: null, promptTemplateVersionId: null, createdAt: new Date().toISOString(),
+    }, []);
+
+    const result = await rt.services.manualRounds.askExpert(consultation.id, expert.id, 'Latest turn');
+    const invocation = rt.repos.invocations.listByDispatch(result.dispatches[0]!.id)[0]!;
+
+    expect(invocation.requestMetadata.sourceMessageIds).toHaveLength(3); // opening anchor + two recent messages
+    expect(invocation.requestMetadata.branchDigestId).toBe('art_digest_for_context');
+    expect(invocation.requestMetadata.messageCount).toBe(3);
+  });
 });
 
 describe('manual mode — routing & fallback', () => {
@@ -148,6 +190,28 @@ describe('manual mode — routing & fallback', () => {
     expect(invocations.at(-1)!.parsedResponse).toBe('standard answer');
   });
 
+  it('skips queued premium routes once the configured round budget is reached', async () => {
+    const rt = makeRuntime();
+    const family = seedFamily(rt);
+    const model = seedModel(rt, family.id);
+    const premium = seedChannel(rt, { label: 'premium', fake: { mode: 'fixed', text: 'must not run' } });
+    const standard = seedChannel(rt, { label: 'standard', fake: { mode: 'fixed', text: 'budget fallback' } });
+    const expert = seedExpert(rt, family.id, [
+      { channelId: premium.id, modelId: model.id, priority: 0, costTier: 'premium' },
+      { channelId: standard.id, modelId: model.id, priority: 1, costTier: 'standard' },
+    ]);
+    const consultation = rt.services.consultations.create({
+      title: 'Budget', interactionMode: 'manual', expertIds: [expert.id], premiumEnabled: true, perRoundBudgetUsd: 0,
+    });
+
+    const result = await rt.services.manualRounds.askExpert(consultation.id, expert.id, 'go');
+    const invocations = rt.repos.invocations.listByDispatch(result.dispatches[0]!.id);
+
+    expect(invocations[0]).toMatchObject({ channelId: premium.id, status: 'failed_retryable', errorClass: 'config_error' });
+    expect(invocations[0]!.rawError).toContain('budget');
+    expect(invocations[1]).toMatchObject({ channelId: standard.id, status: 'completed', parsedResponse: 'budget fallback' });
+  });
+
   it('one expert failing does not block the others', async () => {
     const rt = makeRuntime();
     const failing = seedFakeExpert(rt, { fake: { mode: 'error', errorClass: 'uncertain' } });
@@ -162,6 +226,25 @@ describe('manual mode — routing & fallback', () => {
     const statuses = result.dispatches.map((d) => rt.repos.dispatches.get(d.id)!.status);
     expect(statuses).toContain('completed');
     expect(statuses).toContain('failed');
+  });
+
+  it('estimates context before sending and advances past a model that cannot fit it', async () => {
+    const rt = makeRuntime();
+    const family = seedFamily(rt);
+    const tiny = seedModel(rt, family.id, { label: 'tiny', contextLimit: 12, outputLimit: 8 });
+    const roomy = seedModel(rt, family.id, { label: 'roomy', contextLimit: 1000, outputLimit: 20 });
+    const channel = seedChannel(rt, { fake: { mode: 'fixed', text: 'fits roomy model' } });
+    const expert = seedExpert(rt, family.id, [
+      { channelId: channel.id, modelId: tiny.id, priority: 0 },
+      { channelId: channel.id, modelId: roomy.id, priority: 1 },
+    ]);
+    const consultation = rt.services.consultations.create({ title: 'Context', interactionMode: 'manual', expertIds: [expert.id] });
+
+    const result = await rt.services.manualRounds.askExpert(consultation.id, expert.id, 'This prompt is intentionally longer than twelve context tokens.');
+    const invocations = rt.repos.invocations.listByDispatch(result.dispatches[0]!.id);
+
+    expect(invocations[0]!.rawError).toContain('exceeds model limit');
+    expect(invocations[1]).toMatchObject({ modelId: roomy.id, status: 'completed', parsedResponse: 'fits roomy model' });
   });
 });
 
@@ -186,6 +269,7 @@ describe('manual mode — manual web import', () => {
     const pending = rt.repos.invocations.listByDispatch(dispatch.id)[0]!;
     expect(pending.status).toBe('waiting_manual');
     expect(pending.actualPrompt).toContain('Please analyse'); // the copyable prompt
+    expect(pending.requestMetadata.expertPromptWrapperVersionId).toBeTruthy();
 
     const invocation = rt.services.invocationActions.submitManualReply(dispatch.id, 'Human-pasted answer');
     expect(invocation.status).toBe('completed');

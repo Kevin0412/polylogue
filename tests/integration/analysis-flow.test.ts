@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { makeRuntime, seedChannel, seedFakeExpert, seedFamily, seedModel, type TestRuntime } from '../support/runtime.ts';
+import { truncateToTokenBudget } from '../../packages/application/src/services/analysis/analysis-context.ts';
 
 const MARKERS = {
   digest: 'Summarize this single expert',
@@ -32,6 +33,15 @@ async function seedConsultationWithReplies(rt: TestRuntime): Promise<string> {
 }
 
 describe('analysis pipeline', () => {
+  it('keeps traceable head and tail excerpts within an analysis context budget', () => {
+    const source = `HEAD-${'x'.repeat(1000)}-TAIL`;
+    const excerpt = truncateToTokenBudget(source, 80);
+    expect(excerpt).toContain('HEAD-');
+    expect(excerpt).toContain('-TAIL');
+    expect(excerpt).toContain('omitted for analysis context budget');
+    expect(excerpt.length).toBeLessThan(source.length);
+  });
+
   it('generates branch digests that cite branch message ids', async () => {
     const rt = makeRuntime();
     setupAnalysisCoordinator(rt);
@@ -59,6 +69,8 @@ describe('analysis pipeline', () => {
     expect(types).toContain('disagreement_map');
     const disagreement = artifacts.find((a) => a.type === 'disagreement_map')!;
     expect(JSON.stringify(disagreement.structuredResult)).toContain('prompt-caused');
+    expect(artifacts[0]!.generatorChannelId).toBeTruthy();
+    expect(rt.services.read.getDetail(id).usage.some((record) => record.invocationId === null)).toBe(true);
   });
 
   it('checkpoint locks branch positions and does NOT close the consultation', async () => {

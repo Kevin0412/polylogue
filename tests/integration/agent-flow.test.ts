@@ -22,7 +22,7 @@ function setupCoordinator(rt: TestRuntime, planJson: string, synthJson = SYNTH_J
   const byMarker: Record<string, string> = { [PLAN_MARKER]: planJson, [SYNTH_MARKER]: synthJson };
   if (repairJson) byMarker[REPAIR_MARKER] = repairJson;
   const channel = seedChannel(rt, { label: 'coord-channel', fake: { byMarker } });
-  rt.services.settings.updateCoordinator({ coordinatorModelId: model.id, coordinatorChannelId: channel.id });
+  rt.services.settings.updateCoordinator({ coordinatorModelId: model.id, coordinatorChannelId: channel.id, autoExecutePlan: true });
 }
 
 describe('agent mode — planning & dispatch', () => {
@@ -43,6 +43,8 @@ describe('agent mode — planning & dispatch', () => {
     const coordMsg = rt.repos.messages.get(result.coordinatorMessageId!);
     expect(coordMsg?.role).toBe('coordinator');
     expect(coordMsg?.content).toBe('Combined answer');
+    expect(coordMsg?.metadata.templateVersionId).toBeTruthy();
+    expect((coordMsg?.metadata.coordinatorCall as { modelId?: string }).modelId).toBeTruthy();
     expect(rt.repos.memories.latest(consultation.id)?.version).toBe(1);
   });
 
@@ -57,6 +59,23 @@ describe('agent mode — planning & dispatch', () => {
     const byExpert = new Map(result.dispatches.map((d) => [d.expertId, rt.repos.dispatches.get(d.id)!.finalExpertPrompt]));
     expect(byExpert.get(a.id)).toBe('Task A');
     expect(byExpert.get(b.id)).toBe('Task B');
+  });
+
+  it('enforces first-round-all and verbatim policy over a narrower specialized proposal', async () => {
+    const rt = makeRuntime();
+    const experts = [seedFakeExpert(rt), seedFakeExpert(rt), seedFakeExpert(rt)];
+    setupCoordinator(rt, JSON.stringify({
+      strategy: 'specialized', directAnswerAllowed: false, reason: 'narrow proposal',
+      dispatches: [{ expertId: experts[0]!.id, prompt: 'rewritten' }],
+    }));
+    rt.services.settings.updateCoordinator({ firstRoundCallsAll: true, allowSpecializedRewrite: false });
+    const consultation = rt.services.consultations.create({ title: 'Policy', interactionMode: 'agent', expertIds: experts.map((expert) => expert.id) });
+
+    const result = await rt.services.coordinator.runAgentRound(consultation.id, 'verbatim source');
+
+    expect(result.plan?.strategy).toBe('verbatim_broadcast');
+    expect(result.dispatches).toHaveLength(3);
+    expect(result.dispatches.every((dispatch) => dispatch.finalExpertPrompt === 'verbatim source')).toBe(true);
   });
 
   it('does not blindly call experts when the plan fails schema validation', async () => {
@@ -82,6 +101,24 @@ describe('agent mode — planning & dispatch', () => {
     expect(result.plan?.strategy).toBe('verbatim_broadcast');
     expect(result.dispatches).toHaveLength(1);
   });
+
+  it('persists a plan for approval without dispatching, then executes it exactly once', async () => {
+    const rt = makeRuntime();
+    const expert = seedFakeExpert(rt);
+    setupCoordinator(rt, JSON.stringify({ strategy: 'verbatim_broadcast', directAnswerAllowed: false, reason: 'review first', dispatches: [{ expertId: expert.id, prompt: 'rewritten' }] }));
+    rt.services.settings.updateCoordinator({ showPlanBeforeExecute: true, autoExecutePlan: false });
+    const consultation = rt.services.consultations.create({ title: 'Approval', interactionMode: 'agent', expertIds: [expert.id] });
+
+    const planned = await rt.services.coordinator.runAgentRound(consultation.id, 'original words');
+    expect(planned.awaitingApproval).toBe(true);
+    expect(rt.repos.dispatches.listByRound(planned.round.id)).toHaveLength(0);
+
+    const executed = await rt.services.coordinator.executePlannedRound(consultation.id, planned.round.id);
+    expect(executed.awaitingApproval).toBe(false);
+    expect(executed.dispatches).toHaveLength(1);
+    expect(executed.dispatches[0]!.finalExpertPrompt).toBe('original words');
+    await expect(rt.services.coordinator.executePlannedRound(consultation.id, planned.round.id)).rejects.toThrow('already been executed');
+  });
 });
 
 describe('agent mode — manual pending continuation', () => {
@@ -96,10 +133,12 @@ describe('agent mode — manual pending continuation', () => {
 
     const result = await rt.services.coordinator.runAgentRound(consultation.id, 'the question');
     expect(result.pendingManualExpertIds).toContain(expert.id);
+    expect(result.coordinatorMessageId).toBeNull();
 
     const dispatchId = result.dispatches[0]!.id;
     rt.services.invocationActions.submitManualReply(dispatchId, 'the human answer');
     const message = await rt.services.coordinator.resynthesize(result.round.id);
     expect(rt.repos.messages.get(message.id)?.metadata.replyCount).toBe(1);
+    expect(rt.repos.memories.latest(consultation.id)?.version).toBe(1);
   });
 });

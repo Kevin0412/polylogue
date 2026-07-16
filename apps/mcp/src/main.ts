@@ -11,6 +11,7 @@ const runtime = createRuntime({
   secretsFilePath: process.env.POLYLOGUE_SECRETS ?? resolve(cwd, 'config/secrets.local.json'),
   logger: new NoopLogger(),
 });
+await runtime.services.channels.refreshAll();
 
 const server = createMcpServer(runtime.services);
 const transport = new StdioServerTransport();

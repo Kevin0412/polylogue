@@ -22,11 +22,14 @@
     "build:web": "npm --workspace @polylogue/web run build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "typecheck:web": "npm --workspace @polylogue/web run typecheck",
-    "test": "vitest run",
+    "test": "npm run test:core && npm run test:web",
+    "test:core": "vitest run",
     "test:watch": "vitest",
     "test:web": "npm --workspace @polylogue/web run test",
     "smoke:server": "tsx tests/smoke/server-smoke.ts",
     "smoke:mcp": "tsx tests/smoke/mcp-smoke.ts",
+    "smoke:all": "npm run smoke:server && npm run smoke:mcp",
+    "verify": "npm test && npm run typecheck && npm run typecheck:web && npm run build && npm run lint:sizes && npm run smoke:all",
     "lint:sizes": "tsx tools/check-file-sizes.ts"
   },
   "devDependencies": {

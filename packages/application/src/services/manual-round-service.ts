@@ -103,7 +103,9 @@ export class ManualRoundService {
     this.deps.events.emit({ type: 'round.updated', consultationId, roundId: round.id });
 
     const note = strategy === 'wrapped_broadcast' ? params.note ?? null : null;
-    const concurrency = this.settings.getGeneral().maxConcurrency;
+    // Serialize budgeted rounds so a completed premium call can stop the next
+    // queued premium call before it starts.
+    const concurrency = consultation.perRoundBudgetUsd == null ? this.settings.getGeneral().maxConcurrency : 1;
     const invocations = await mapWithConcurrency(dispatches, concurrency, (dispatch) =>
       this.engine.runDispatch(dispatch.id, { coordinatorNote: note, stream: params.stream }),
     );

@@ -11,7 +11,7 @@ export function createAnalysisRouter(services: Services): Router {
   const router = Router();
 
   router.get('/:id/artifacts', (req, res) => {
-    res.json(services.deps.repos.analysis.listByConsultation(param(req, 'id')));
+    res.json(services.analysis.listArtifacts(param(req, 'id')));
   });
 
   router.post(
@@ -37,7 +37,7 @@ export function createAnalysisRouter(services: Services): Router {
   );
 
   router.get('/:id/checkpoints', (req, res) => {
-    res.json(services.deps.repos.checkpoints.listByConsultation(param(req, 'id')));
+    res.json(services.analysis.listCheckpoints(param(req, 'id')));
   });
 
   router.post(

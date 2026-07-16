@@ -1,4 +1,4 @@
-import { newId, NotFoundError, pickDefined } from '@polylogue/shared';
+import { newId, NotFoundError, pickDefined, ValidationError } from '@polylogue/shared';
 import type { AdapterType, ChannelCapabilities, ChannelInstance, ReadinessState } from '@polylogue/domain';
 import { emptyChannelCapabilities, unknownReadiness } from '@polylogue/domain';
 import type { ChannelRuntimeConfig, ReadinessReport } from '../../ports/adapter.ts';
@@ -15,6 +15,14 @@ export interface ChannelInput {
   vendorMetadata?: Record<string, unknown>;
   priority?: number;
   enabled?: boolean;
+}
+
+export function validateSecretReference(reference: string | null | undefined): void {
+  if (!reference) return;
+  const name = reference.startsWith('env:') ? reference.slice(4) : reference;
+  if (!/^[A-Za-z_][A-Za-z0-9_.-]{0,127}$/.test(name) || /^(sk-|tp-|AIza)/i.test(name)) {
+    throw new ValidationError('secretRef must be a key name, never a plaintext credential');
+  }
 }
 
 export class ChannelService {
@@ -36,6 +44,7 @@ export class ChannelService {
   }
 
   create(input: ChannelInput): ChannelInstance {
+    validateSecretReference(input.secretRef);
     const now = this.deps.clock.now();
     const channel: ChannelInstance = {
       id: newId('chn'),
@@ -58,6 +67,7 @@ export class ChannelService {
   }
 
   update(id: string, patch: Partial<ChannelInput>): ChannelInstance {
+    validateSecretReference(patch.secretRef);
     const existing = this.get(id);
     const { capabilities, ...rest } = patch;
     const updated: ChannelInstance = {

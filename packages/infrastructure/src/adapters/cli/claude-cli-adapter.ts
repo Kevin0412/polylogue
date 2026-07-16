@@ -59,10 +59,15 @@ export class ClaudeCliAdapter implements ChannelAdapter {
   async checkReadiness(channel: ChannelRuntimeConfig): Promise<ReadinessReport> {
     const bin = channel.cliBinary ?? 'claude';
     try {
-      const result = await this.runner(bin, { args: ['--version'] });
-      if (result.notFound) return { status: 'unavailable', detail: 'claude CLI not found on PATH', lastError: null, detectedCapabilities: null };
-      if (result.code === 0) return { status: 'ready', detail: `claude ${result.stdout.trim()} (auth not verified)`, lastError: null, detectedCapabilities: { text: true } };
-      return { status: 'degraded', detail: 'claude --version returned non-zero', lastError: result.stderr.slice(0, 200), detectedCapabilities: null };
+      const version = await this.runner(bin, { args: ['--version'] });
+      if (version.notFound) return { status: 'unavailable', detail: 'claude CLI not found on PATH', lastError: null, detectedCapabilities: null };
+      if (version.code !== 0) return { status: 'degraded', detail: 'claude --version returned non-zero', lastError: version.stderr.slice(0, 200), detectedCapabilities: null };
+      const auth = await this.runner(bin, { args: ['auth', 'status', '--json'] });
+      if (auth.code !== 0) return { status: 'degraded', detail: `claude ${version.stdout.trim()}`, lastError: 'authentication status unavailable', detectedCapabilities: { text: true } };
+      const status = JSON.parse(auth.stdout) as { loggedIn?: boolean; authMethod?: string; subscriptionType?: string };
+      if (!status.loggedIn) return { status: 'degraded', detail: `claude ${version.stdout.trim()}`, lastError: 'not authenticated', detectedCapabilities: { text: true } };
+      const method = [status.authMethod, status.subscriptionType].filter(Boolean).join(', ');
+      return { status: 'ready', detail: `claude ${version.stdout.trim()} · authenticated${method ? ` (${method})` : ''}`, lastError: null, detectedCapabilities: { text: true } };
     } catch (err) {
       return { status: 'unavailable', detail: null, lastError: String(err), detectedCapabilities: null };
     }

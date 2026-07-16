@@ -13,10 +13,10 @@ import { ChannelService } from './config/channel-service.ts';
 import { ExpertService } from './config/expert-service.ts';
 import { ConfigIoService } from './config/config-io-service.ts';
 import { SeedService } from './config/seed-service.ts';
+import { AttachmentService } from './attachment-service.ts';
 
 /** The application service container. HTTP and MCP both build on exactly this. */
 export interface Services {
-  deps: AppDeps;
   settings: SettingsService;
   prompts: PromptTemplateService;
   models: ModelCatalogService;
@@ -25,6 +25,7 @@ export interface Services {
   configIo: ConfigIoService;
   seed: SeedService;
   consultations: ConsultationService;
+  attachments: AttachmentService;
   read: ConsultationReadService;
   engine: InvocationEngine;
   invocationActions: InvocationActions;
@@ -42,6 +43,7 @@ export function createServices(deps: AppDeps): Services {
   const configIo = new ConfigIoService(deps, settings);
   const seed = new SeedService(deps, prompts, settings);
   const consultations = new ConsultationService(deps);
+  const attachments = new AttachmentService(deps);
   const read = new ConsultationReadService(deps.repos);
   const engine = new InvocationEngine(deps, prompts, settings);
   const invocationActions = new InvocationActions(deps, engine, settings);
@@ -49,7 +51,6 @@ export function createServices(deps: AppDeps): Services {
   const coordinator = new CoordinatorService(deps, prompts, settings, consultations, engine);
   const analysis = new AnalysisService(deps, prompts, settings);
   return {
-    deps,
     settings,
     prompts,
     models,
@@ -58,6 +59,7 @@ export function createServices(deps: AppDeps): Services {
     configIo,
     seed,
     consultations,
+    attachments,
     read,
     engine,
     invocationActions,

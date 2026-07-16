@@ -18,13 +18,15 @@ export { SettingsService } from './services/settings-service.ts';
 export { estimateCost } from './services/cost.ts';
 export { adapterNeedsSecret, planRoutes, checkPreconditions } from './services/routing.ts';
 export type { PremiumPolicy, PreconditionResult } from './services/routing.ts';
-export { ContextBuilder } from './services/context-builder.ts';
+export { ContextBuilder, estimateContextTokens } from './services/context-builder.ts';
 export type { BuiltContext, BuildContextParams } from './services/context-builder.ts';
 export { InvocationEngine } from './services/invocation-engine.ts';
 export type { RunDispatchOptions } from './services/invocation-engine.ts';
 export { InvocationActions } from './services/invocation-actions.ts';
 export { ConsultationService } from './services/consultation-service.ts';
 export type { CreateConsultationInput } from './services/consultation-service.ts';
+export { AttachmentService } from './services/attachment-service.ts';
+export type { AttachmentInput } from './services/attachment-service.ts';
 export { ManualRoundService } from './services/manual-round-service.ts';
 export type { ManualDispatchInput, BroadcastParams, RoundResult } from './services/manual-round-service.ts';
 export { toModelSpec, toChannelConfig } from './services/runtime-config.ts';
@@ -35,12 +37,14 @@ export type {
   DispatchView,
   BranchView,
   ExpertMembershipView,
+  PendingManualTask,
+  ExpertResponseView,
 } from './services/consultation-read-service.ts';
 
 // Config services
 export { ModelCatalogService } from './services/config/model-catalog-service.ts';
 export type { FamilyInput, ModelInput } from './services/config/model-catalog-service.ts';
-export { ChannelService } from './services/config/channel-service.ts';
+export { ChannelService, validateSecretReference } from './services/config/channel-service.ts';
 export type { ChannelInput } from './services/config/channel-service.ts';
 export { ExpertService } from './services/config/expert-service.ts';
 export type { ExpertInput, RouteInput, ExpertSetInput, ExpertTestResult } from './services/config/expert-service.ts';

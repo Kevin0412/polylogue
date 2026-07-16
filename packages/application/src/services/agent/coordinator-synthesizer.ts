@@ -5,6 +5,7 @@ import type { AppDeps } from '../deps.ts';
 import type { PromptTemplateService } from '../../prompts/prompt-service.ts';
 import type { SettingsService } from '../settings-service.ts';
 import type { LlmClient } from './llm-client.ts';
+import { toCallAudit, type CallAudit } from './llm-client.ts';
 import { makeRepairFn, type CoordinatorModel } from './repair.ts';
 import { parseStructured } from './structured.ts';
 import { renderReplies, type ReplyView } from './coordinator-context.ts';
@@ -33,9 +34,12 @@ export class CoordinatorSynthesizer {
 
     let synthesis: SynthesisResult | null = null;
     let answer: string;
+    let call: CallAudit | null = null;
     try {
-      const text = (await this.llm.complete({ modelId: coord.modelId, channelId: coord.channelId, messages: [{ role: 'user', content: rendered.text }] })).text;
-      const parsed = await parseStructured(synthesisResultSchema, text, SYNTH_HINT, makeRepairFn(this.llm, this.prompts, coord));
+      const result = await this.llm.complete({ modelId: coord.modelId, channelId: coord.channelId, messages: [{ role: 'user', content: rendered.text }], consultationId: round.consultationId });
+      const text = result.text;
+      call = toCallAudit(result);
+      const parsed = await parseStructured(synthesisResultSchema, text, SYNTH_HINT, makeRepairFn(this.llm, this.prompts, coord, round.consultationId));
       if (parsed.ok) {
         synthesis = parsed.value;
         answer = parsed.value.answer;
@@ -46,7 +50,7 @@ export class CoordinatorSynthesizer {
       answer = `Synthesis failed: ${err instanceof Error ? err.message : String(err)}`;
     }
 
-    const message = this.saveCoordinatorMessage(round, answer, synthesis, replies.length);
+    const message = this.saveCoordinatorMessage(round, answer, synthesis, replies.length, rendered.templateVersionId, call);
     return { synthesis, message, replyCount: replies.length };
   }
 
@@ -63,7 +67,7 @@ export class CoordinatorSynthesizer {
       .filter((r): r is ReplyView => r !== null);
   }
 
-  private saveCoordinatorMessage(round: Round, answer: string, synthesis: SynthesisResult | null, replyCount: number): Message {
+  private saveCoordinatorMessage(round: Round, answer: string, synthesis: SynthesisResult | null, replyCount: number, templateVersionId: string, call: CallAudit | null): Message {
     const existing = round.coordinatorMessageId ? this.deps.repos.messages.get(round.coordinatorMessageId) : null;
     const message: Message = {
       id: existing?.id ?? newId('msg'),
@@ -78,6 +82,8 @@ export class CoordinatorSynthesizer {
         preservedDisagreements: synthesis?.preservedDisagreements ?? [],
         minorityViews: synthesis?.minorityViews ?? [],
         replyCount,
+        templateVersionId,
+        coordinatorCall: call,
       },
       createdAt: this.deps.clock.now(),
     };

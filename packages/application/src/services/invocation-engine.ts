@@ -11,15 +11,16 @@ import type {
   ModelProfile,
 } from '@polylogue/domain';
 import { allowsAutoFallback, statusForErrorClass } from '@polylogue/domain';
-import type { AdapterMessage, AdapterRequest } from '../ports/adapter.ts';
+import type { AdapterRequest } from '../ports/adapter.ts';
 import { AdapterInvocationError } from '../ports/adapter.ts';
 import type { AppDeps } from './deps.ts';
 import type { SettingsService } from './settings-service.ts';
 import type { PromptTemplateService } from '../prompts/prompt-service.ts';
-import { ContextBuilder, type BuiltContext } from './context-builder.ts';
+import { ContextBuilder, estimateContextTokens, type BuiltContext } from './context-builder.ts';
 import { checkPreconditions, planRoutes } from './routing.ts';
 import { estimateCost } from './cost.ts';
 import { InvocationWriter } from './invocation-writer.ts';
+import { buildRequestAudit, lastUserContent, safeStringify } from './invocation-audit.ts';
 
 export interface RunDispatchOptions {
   coordinatorNote?: string | null;
@@ -27,6 +28,8 @@ export interface RunDispatchOptions {
   signal?: AbortSignal;
   /** Channels to skip (used by the "try next channel" fallback action). */
   skipChannelIds?: string[];
+  /** Agent-level budget override; consultation-specific budgets take precedence. */
+  roundBudgetUsd?: number | null;
 }
 
 interface AttemptOutcome {
@@ -47,21 +50,6 @@ interface AttemptContext {
   attempt: number;
 }
 
-function lastUserContent(messages: AdapterMessage[]): string {
-  for (let i = messages.length - 1; i >= 0; i -= 1) {
-    if (messages[i]?.role === 'user') return messages[i]!.content;
-  }
-  return '';
-}
-
-function safeStringify(value: unknown): string {
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
-  }
-}
-
 /**
  * Executes a single dispatch through its expert's route chain. Never throws for an
  * expected failure — it records a terminal invocation and returns it, so one
@@ -77,7 +65,7 @@ export class InvocationEngine {
     private readonly prompts: PromptTemplateService,
     private readonly settings: SettingsService,
   ) {
-    this.contextBuilder = new ContextBuilder(deps.repos.messages, deps.repos.attachments);
+    this.contextBuilder = new ContextBuilder(deps.repos.messages, deps.repos.attachments, deps.repos.analysis);
     this.writer = new InvocationWriter(deps);
   }
 
@@ -98,15 +86,22 @@ export class InvocationEngine {
     const skip = new Set(options.skipChannelIds ?? []);
     const routes = planRoutes(expert, { premiumAllowed }).filter((r) => !skip.has(r.channelId));
 
-    const wrapperContent = this.prompts.getActiveVersion('expert_prompt_wrapper').version.content;
+    const wrapper = this.prompts.getActiveVersion('expert_prompt_wrapper').version;
+    const wrapperContent = wrapper.content;
     const context = this.contextBuilder.build({
       consultation,
       expert,
       branchId: branch.id,
       noteForLastUserTurn: options.coordinatorNote ?? null,
       wrapperContent,
+      policy: {
+        recentMessages: general.contextRecentMessages,
+        historyTokenBudget: general.contextHistoryTokenBudget,
+        includeBranchDigest: general.contextIncludeBranchDigest,
+      },
     });
     const actualPrompt = lastUserContent(context.messages);
+    const estimatedInputTokens = estimateContextTokens(context);
 
     let last: Invocation | null = null;
     let attempt = 0;
@@ -114,6 +109,16 @@ export class InvocationEngine {
       attempt += 1;
       const channel = repos.channels.get(route.channelId);
       const model = repos.models.get(route.modelId);
+      const requestAudit = buildRequestAudit(context, estimatedInputTokens, model, wrapper.id);
+      if (model && model.contextLimit > 0 && estimatedInputTokens + model.outputLimit > model.contextLimit) {
+        const message = `estimated context ${estimatedInputTokens} input + ${model.outputLimit} output exceeds model limit ${model.contextLimit}`;
+        last = this.writer.recordFailure(dispatch, channel, model, attempt, actualPrompt, 'config_error', message, requestAudit);
+        continue;
+      }
+      if (route.costTier === 'premium' && this.budgetReached(consultation, dispatch.roundId, options.roundBudgetUsd)) {
+        last = this.writer.recordFailure(dispatch, channel, model, attempt, actualPrompt, 'config_error', 'premium budget limit reached before dispatch', requestAudit);
+        continue;
+      }
       const hasAdapter = channel ? this.deps.adapters.has(channel.adapterType) : false;
       const pre = checkPreconditions({
         adapterType: channel?.adapterType ?? 'openai_compatible',
@@ -124,30 +129,51 @@ export class InvocationEngine {
         secrets: this.deps.secrets,
       });
       if (!pre.ok) {
-        last = this.writer.recordFailure(dispatch, channel, model, attempt, actualPrompt, pre.errorClass ?? 'config_error', pre.message ?? '');
+        last = this.writer.recordFailure(dispatch, channel, model, attempt, actualPrompt, pre.errorClass ?? 'config_error', pre.message ?? '', requestAudit);
         continue; // pre-send failure → always safe to advance
       }
       const outcome = await this.attemptRoute(
         { dispatch, consultation, branch, expert, route, channel: channel!, model: model!, context, actualPrompt, attempt },
         options,
+        wrapper.id,
+        requestAudit,
       );
       last = outcome.invocation;
       if (outcome.stop) return last;
     }
 
-    const manual = this.tryManualFallback(dispatch, actualPrompt, attempt);
+    const manual = this.tryManualFallback(
+      dispatch,
+      actualPrompt,
+      attempt,
+      buildRequestAudit(context, estimatedInputTokens, null, wrapper.id),
+    );
     if (manual) return manual;
     this.writer.updateDispatch(dispatch, 'failed');
     return last;
   }
 
-  private async attemptRoute(ctx: AttemptContext, options: RunDispatchOptions): Promise<AttemptOutcome> {
+  private async attemptRoute(
+    ctx: AttemptContext,
+    options: RunDispatchOptions,
+    promptTemplateVersionId: string,
+    requestMetadata: Record<string, unknown>,
+  ): Promise<AttemptOutcome> {
     const { repos, clock } = this.deps;
     const { dispatch, consultation, branch, expert, route, channel, model, context, actualPrompt, attempt } = ctx;
     const session = repos.channelSessions.get(branch.id, channel.id)?.providerSessionId ?? null;
     const general = this.settings.getGeneral();
 
-    let invocation = this.writer.newInvocation(dispatch, channel, model, attempt, actualPrompt, session);
+    let invocation = this.writer.newInvocation(
+      dispatch,
+      channel,
+      model,
+      attempt,
+      actualPrompt,
+      session,
+      promptTemplateVersionId,
+      requestMetadata,
+    );
     this.writer.save(invocation);
 
     const controller = new AbortController();
@@ -234,12 +260,17 @@ export class InvocationEngine {
     }
   }
 
-  private tryManualFallback(dispatch: Dispatch, actualPrompt: string, attempt: number): Invocation | null {
+  private tryManualFallback(
+    dispatch: Dispatch,
+    actualPrompt: string,
+    attempt: number,
+    requestMetadata: Record<string, unknown>,
+  ): Invocation | null {
     if (!this.settings.getGeneral().manualFallbackEnabled) return null;
     const manualChannel = this.deps.repos.channels.list().find((c) => c.adapterType === 'manual' && c.enabled);
     if (!manualChannel) return null;
     const invocation: Invocation = {
-      ...this.writer.blankInvocation(dispatch, attempt + 1, actualPrompt),
+      ...this.writer.blankInvocation(dispatch, attempt + 1, actualPrompt, requestMetadata),
       channelId: manualChannel.id,
       status: 'waiting_manual',
       costType: 'manual',
@@ -248,6 +279,18 @@ export class InvocationEngine {
     this.writer.updateDispatch(dispatch, 'manual_pending');
     this.writer.emitManualPending(dispatch.consultationId, dispatch.id, dispatch.expertId);
     return invocation;
+  }
+
+  private budgetReached(consultation: Consultation, roundId: string, roundBudgetOverride?: number | null): boolean {
+    const invocations = this.deps.repos.invocations
+      .listByConsultation(consultation.id)
+      .filter((invocation) => invocation.status === 'completed');
+    const spent = (items: Invocation[]): number => items.reduce((sum, item) => sum + (item.estimatedCost ?? 0), 0);
+    if (consultation.perConsultationBudgetUsd != null && spent(invocations) >= consultation.perConsultationBudgetUsd) return true;
+    const roundBudget = consultation.perRoundBudgetUsd ?? roundBudgetOverride;
+    if (roundBudget == null) return false;
+    const roundDispatchIds = new Set(this.deps.repos.dispatches.listByRound(roundId).map((dispatch) => dispatch.id));
+    return spent(invocations.filter((invocation) => roundDispatchIds.has(invocation.dispatchId))) >= roundBudget;
   }
 
 }

@@ -11,6 +11,7 @@ const port = Number(process.env.PORT ?? 8787);
 const logLevel = (process.env.LOG_LEVEL as LogLevel | undefined) ?? 'info';
 
 const runtime = createRuntime({ dbPath, secretsFilePath, logLevel });
+await runtime.services.channels.refreshAll();
 const app = createApp(runtime, { webDir });
 
 const server = app.listen(port, () => {

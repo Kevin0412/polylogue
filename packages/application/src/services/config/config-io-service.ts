@@ -6,8 +6,11 @@ import type {
   ModelProfile,
 } from '@polylogue/domain';
 import type { AppSettings } from '@polylogue/domain';
+import { unknownReadiness } from '@polylogue/domain';
+import { ValidationError } from '@polylogue/shared';
 import type { AppDeps } from '../deps.ts';
 import type { SettingsService } from '../settings-service.ts';
+import { validateSecretReference } from './channel-service.ts';
 
 export interface ConfigBundle {
   version: 1;
@@ -48,11 +51,19 @@ export class ConfigIoService {
   }
 
   import(bundle: ConfigBundle): void {
+    this.validateBundle(bundle);
     const { repos } = this.deps;
     repos.transaction(() => {
       for (const family of bundle.families ?? []) repos.families.save(family);
       for (const model of bundle.models ?? []) repos.models.save(model);
-      for (const channel of bundle.channels ?? []) repos.channels.save(channel);
+      for (const channel of bundle.channels ?? []) {
+        const unsafe = channel as ChannelInstance & Record<string, unknown>;
+        if (['secret', 'apiKey', 'token', 'authorization'].some((key) => key in unsafe)) {
+          throw new ValidationError('Config import must not contain plaintext credential fields');
+        }
+        validateSecretReference(channel.secretRef);
+        repos.channels.save({ ...channel, readiness: unknownReadiness() });
+      }
       for (const expert of bundle.experts ?? []) repos.experts.save(expert);
       for (const set of bundle.expertSets ?? []) repos.expertSets.save(set);
     });
@@ -61,5 +72,13 @@ export class ConfigIoService {
       this.settings.updateAnalysis(bundle.settings.analysis);
       this.settings.updateGeneral(bundle.settings.general);
     }
+  }
+
+  private validateBundle(bundle: ConfigBundle): void {
+    if (!bundle || bundle.version !== 1) throw new ValidationError('Unsupported or missing config version');
+    for (const key of ['families', 'models', 'channels', 'experts', 'expertSets'] as const) {
+      if (!Array.isArray(bundle[key])) throw new ValidationError(`Config field ${key} must be an array`);
+    }
+    if (!bundle.settings || typeof bundle.settings !== 'object') throw new ValidationError('Config settings are required');
   }
 }

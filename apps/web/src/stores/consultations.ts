@@ -1,0 +1,53 @@
+import { defineStore } from 'pinia';
+import { ref } from 'vue';
+import { api } from '../api/client.ts';
+import { subscribeEvents } from '../api/sse.ts';
+import type { Consultation, ConsultationDetail } from '../api/types.ts';
+
+export const useConsultationsStore = defineStore('consultations', () => {
+  const list = ref<Consultation[]>([]);
+  const detail = ref<ConsultationDetail | null>(null);
+  const busy = ref(false);
+  const error = ref<string | null>(null);
+  let unsubscribe: (() => void) | null = null;
+  let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+
+  async function loadList(): Promise<void> {
+    list.value = await api.listConsultations();
+  }
+
+  async function open(id: string): Promise<void> {
+    detail.value = await api.getConsultation(id);
+    unsubscribe?.();
+    unsubscribe = subscribeEvents(id, () => scheduleReload(id));
+  }
+
+  function close(): void {
+    unsubscribe?.();
+    unsubscribe = null;
+    detail.value = null;
+  }
+
+  /** Debounced reload so a burst of SSE events triggers one refresh. */
+  function scheduleReload(id: string): void {
+    if (reloadTimer) clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => {
+      void api.getConsultation(id).then((d) => (detail.value = d));
+    }, 250);
+  }
+
+  async function run(action: () => Promise<unknown>): Promise<void> {
+    busy.value = true;
+    error.value = null;
+    try {
+      await action();
+      if (detail.value) detail.value = await api.getConsultation(detail.value.consultation.id);
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err);
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  return { list, detail, busy, error, loadList, open, close, run };
+});

@@ -14,6 +14,15 @@ export function renderBranchTranscript(messages: Message[]): string {
     .join('\n\n');
 }
 
+/** Keep both opening context and latest evolution when an artifact has a budget. */
+export function truncateToTokenBudget(text: string, tokenBudget: number): string {
+  const maxCharacters = Math.max(256, tokenBudget * 4);
+  if (text.length <= maxCharacters) return text;
+  const marker = '\n\n[... source excerpt omitted for analysis context budget ...]\n\n';
+  const side = Math.floor((maxCharacters - marker.length) / 2);
+  return `${text.slice(0, side)}${marker}${text.slice(-side)}`;
+}
+
 export interface NewArtifact {
   consultationId: string;
   type: ArtifactType;

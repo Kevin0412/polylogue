@@ -1,6 +1,7 @@
 import { NotFoundError } from '@polylogue/shared';
 import type {
   AnalysisArtifact,
+  Attachment,
   Branch,
   Checkpoint,
   Consultation,
@@ -24,6 +25,7 @@ export interface DispatchView {
 export interface RoundView {
   round: Round;
   humanMessage: Message | null;
+  planMessage: Message | null;
   coordinatorMessage: Message | null;
   dispatches: DispatchView[];
 }
@@ -50,6 +52,22 @@ export interface ConsultationDetail {
   memory: ConsultationMemory | null;
   usage: UsageRecord[];
   pendingManual: Dispatch[];
+  attachments: Attachment[];
+}
+
+export interface PendingManualTask {
+  dispatchId: string;
+  expertId: string;
+  expertLabel: string;
+  prompt: string;
+}
+
+export interface ExpertResponseView {
+  expertId: string;
+  expertLabel: string;
+  branchId: string;
+  responseCount: number;
+  latest: { messageId: string; content: string } | null;
 }
 
 /** Assembles the full read model for a consultation (what the UI and MCP render). */
@@ -87,7 +105,38 @@ export class ConsultationReadService {
       memory: this.repos.memories.latest(id),
       usage: this.repos.usage.listByConsultation(id),
       pendingManual: this.repos.dispatches.listPendingManual(id),
+      attachments: this.repos.attachments.listByConsultation(id),
     };
+  }
+
+  getPendingManualTasks(consultationId: string): PendingManualTask[] {
+    this.requireConsultation(consultationId);
+    return this.repos.dispatches.listPendingManual(consultationId).map((dispatch) => {
+      const waiting = this.repos.invocations.listByDispatch(dispatch.id).find((invocation) => invocation.status === 'waiting_manual');
+      const expert = this.repos.experts.get(dispatch.expertId);
+      return {
+        dispatchId: dispatch.id,
+        expertId: dispatch.expertId,
+        expertLabel: expert?.label ?? dispatch.expertId,
+        prompt: waiting?.actualPrompt ?? dispatch.finalExpertPrompt,
+      };
+    });
+  }
+
+  getExpertResponses(consultationId: string): ExpertResponseView[] {
+    this.requireConsultation(consultationId);
+    return this.repos.branches.listByConsultation(consultationId).map((branch) => {
+      const messages = this.repos.messages.listByBranch(branch.id).filter((message) => message.role === 'assistant');
+      const expert = this.repos.experts.get(branch.expertId);
+      const latest = messages.at(-1);
+      return {
+        expertId: branch.expertId,
+        expertLabel: expert?.label ?? branch.expertId,
+        branchId: branch.id,
+        responseCount: messages.length,
+        latest: latest ? { messageId: latest.id, content: latest.content } : null,
+      };
+    });
   }
 
   private buildRoundView(
@@ -99,6 +148,7 @@ export class ConsultationReadService {
     return {
       round,
       humanMessage: round.humanMessageId ? messageById.get(round.humanMessageId) ?? null : null,
+      planMessage: round.dispatchPlanId ? messageById.get(round.dispatchPlanId) ?? null : null,
       coordinatorMessage: round.coordinatorMessageId ? messageById.get(round.coordinatorMessageId) ?? null : null,
       dispatches: roundDispatches.map((dispatch) => ({
         dispatch,
@@ -109,6 +159,10 @@ export class ConsultationReadService {
             .at(-1) ?? null,
       })),
     };
+  }
+
+  private requireConsultation(id: string): void {
+    if (!this.repos.consultations.get(id)) throw new NotFoundError('Consultation', id);
   }
 }
 

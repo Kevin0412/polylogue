@@ -58,6 +58,11 @@ export class ConsultationService {
     return this.deps.repos.consultations.list(includeArchived);
   }
 
+  listExpertIds(consultationId: string): string[] {
+    this.get(consultationId);
+    return this.deps.repos.consultations.listExperts(consultationId).map((entry) => entry.expertId);
+  }
+
   archive(id: string): Consultation {
     const consultation = this.get(id);
     const updated = { ...consultation, status: 'archived' as const, archivedAt: this.deps.clock.now(), updatedAt: this.deps.clock.now() };

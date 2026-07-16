@@ -48,6 +48,9 @@ const generalPatch = z
     costCurrency: z.string(),
     allowAutoPremium: z.boolean(),
     manualFallbackEnabled: z.boolean(),
+    contextRecentMessages: z.number().int().min(2),
+    contextHistoryTokenBudget: z.number().int().min(256),
+    contextIncludeBranchDigest: z.boolean(),
   })
   .partial();
 

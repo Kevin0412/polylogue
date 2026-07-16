@@ -21,7 +21,7 @@ import { toChannelConfig, toModelSpec } from './runtime-config.ts';
 export class InvocationWriter {
   constructor(private readonly deps: AppDeps) {}
 
-  blankInvocation(dispatch: Dispatch, attempt: number, actualPrompt: string): Invocation {
+  blankInvocation(dispatch: Dispatch, attempt: number, actualPrompt: string, requestMetadata: Record<string, unknown> = {}): Invocation {
     return {
       id: newId('inv'),
       dispatchId: dispatch.id,
@@ -31,7 +31,7 @@ export class InvocationWriter {
       channelId: null,
       attempt,
       actualPrompt,
-      requestMetadata: {},
+      requestMetadata,
       providerSessionId: null,
       status: 'queued',
       rawResponse: null,
@@ -55,6 +55,8 @@ export class InvocationWriter {
     attempt: number,
     actualPrompt: string,
     session: string | null,
+    promptTemplateVersionId: string,
+    requestMetadata: Record<string, unknown>,
   ): Invocation {
     return {
       ...this.blankInvocation(dispatch, attempt, actualPrompt),
@@ -65,6 +67,8 @@ export class InvocationWriter {
         channelLabel: channel.label,
         providerModelId: model.providerModelId,
         hasSecret: this.deps.secrets.has(channel.secretRef),
+        expertPromptWrapperVersionId: promptTemplateVersionId,
+        ...requestMetadata,
       },
       providerSessionId: session,
       status: 'running',
@@ -80,10 +84,11 @@ export class InvocationWriter {
     actualPrompt: string,
     errorClass: ErrorClass,
     message: string,
+    requestMetadata: Record<string, unknown> = {},
   ): Invocation {
     const now = this.deps.clock.now();
     const invocation: Invocation = {
-      ...this.blankInvocation(dispatch, attempt, actualPrompt),
+      ...this.blankInvocation(dispatch, attempt, actualPrompt, requestMetadata),
       modelId: model?.id ?? null,
       channelId: channel?.id ?? null,
       status: statusForErrorClass(errorClass),

@@ -36,6 +36,16 @@ describe('HTTP: config surface', () => {
     const list = await request(app).get('/api/models').expect(200);
     expect(list.body.some((m: { id: string }) => m.id === created.body.id)).toBe(true);
   });
+
+  it('exports only secret references and rejects plaintext credentials on import', async () => {
+    const exported = await request(app).get('/api/config/export').expect(200);
+    const bundle = exported.body;
+    bundle.channels[0].secretRef = 'sk-plaintext-credential';
+
+    const rejected = await request(app).post('/api/config/import').send(bundle).expect(400);
+    expect(rejected.body.error.message).toContain('secretRef');
+    expect(JSON.stringify(await request(app).get('/api/config/export').then((response) => response.body))).not.toContain('sk-plaintext-credential');
+  });
 });
 
 describe('HTTP: manual consultation with fake experts', () => {
@@ -58,6 +68,24 @@ describe('HTTP: manual consultation with fake experts', () => {
       b.messages.some((m) => m.role === 'assistant'),
     ).length;
     expect(assistantCount).toBe(3);
+  });
+
+  it('uploads and restores a text attachment through the consultation read model', async () => {
+    const created = await request(app)
+      .post('/api/consultations')
+      .send({ title: 'Attachment', interactionMode: 'manual', expertIds: ['exp_fake_a'] })
+      .expect(201);
+    const id = created.body.id;
+    const attachment = await request(app)
+      .post(`/api/consultations/${id}/attachments`)
+      .send({ kind: 'text', name: 'brief.txt', mimeType: 'text/plain', content: 'Stable attached text', byteSize: 20 })
+      .expect(201);
+
+    await request(app).post(`/api/consultations/${id}/broadcast`).send({ prompt: 'Read it' }).expect(201);
+    const detail = await request(app).get(`/api/consultations/${id}`).expect(200);
+
+    expect(detail.body.attachments[0].id).toBe(attachment.body.id);
+    expect(detail.body.rounds[0].dispatches[0].invocations[0].actualPrompt).toContain('Stable attached text');
   });
 });
 

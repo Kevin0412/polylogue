@@ -24,24 +24,15 @@ async function guard(fn: () => Promise<unknown> | unknown): Promise<ToolResult> 
 function resolveTargets(services: Services, consultationId: string, expertIds?: string[], expertSet?: string): string[] {
   if (expertIds && expertIds.length > 0) return expertIds;
   if (expertSet) return services.experts.resolveSet(expertSet);
-  return services.deps.repos.consultations.listExperts(consultationId).map((e) => e.expertId);
+  return services.consultations.listExpertIds(consultationId);
 }
 
 function pendingManualTasks(services: Services, consultationId: string) {
-  return services.deps.repos.dispatches.listPendingManual(consultationId).map((dispatch) => {
-    const waiting = services.deps.repos.invocations.listByDispatch(dispatch.id).find((i) => i.status === 'waiting_manual');
-    const expert = services.deps.repos.experts.get(dispatch.expertId);
-    return { dispatchId: dispatch.id, expertId: dispatch.expertId, expertLabel: expert?.label ?? dispatch.expertId, prompt: waiting?.actualPrompt ?? dispatch.finalExpertPrompt };
-  });
+  return services.read.getPendingManualTasks(consultationId);
 }
 
 function expertResponses(services: Services, consultationId: string) {
-  return services.deps.repos.branches.listByConsultation(consultationId).map((branch) => {
-    const messages = services.deps.repos.messages.listByBranch(branch.id).filter((m) => m.role === 'assistant');
-    const expert = services.deps.repos.experts.get(branch.expertId);
-    const last = messages.at(-1);
-    return { expertId: branch.expertId, expertLabel: expert?.label ?? branch.expertId, branchId: branch.id, responseCount: messages.length, latest: last ? { messageId: last.id, content: last.content } : null };
-  });
+  return services.read.getExpertResponses(consultationId);
 }
 
 /** Register every MCP tool as a thin wrapper over the application services (§20). */
@@ -73,6 +64,8 @@ export function registerTools(server: McpServer, services: Services): void {
   );
 
   server.registerTool('run_agent_round', { description: 'Run one coordinator (agent-mode) round: plan → dispatch → synthesis.', inputSchema: { consultationId: z.string(), message: z.string() } }, async (args) => guard(() => services.coordinator.runAgentRound(args.consultationId, args.message)));
+  server.registerTool('execute_agent_plan', { description: 'Approve and execute a persisted agent dispatch plan.', inputSchema: { consultationId: z.string(), roundId: z.string() } }, async (args) => guard(() => services.coordinator.executePlannedRound(args.consultationId, args.roundId)));
+  server.registerTool('resynthesize_agent_round', { description: 'Continue agent synthesis after all manual replies were submitted or skipped.', inputSchema: { roundId: z.string() } }, async (args) => guard(() => services.coordinator.resynthesize(args.roundId)));
 
   server.registerTool('ask_expert', { description: 'Follow up with a single expert in its own branch.', inputSchema: { consultationId: z.string(), expertId: z.string(), prompt: z.string() } }, async (args) => guard(() => services.manualRounds.askExpert(args.consultationId, args.expertId, args.prompt)));
 

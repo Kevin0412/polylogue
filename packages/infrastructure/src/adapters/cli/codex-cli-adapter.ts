@@ -71,10 +71,13 @@ export class CodexCliAdapter implements ChannelAdapter {
   async checkReadiness(channel: ChannelRuntimeConfig): Promise<ReadinessReport> {
     const bin = channel.cliBinary ?? 'codex';
     try {
-      const result = await this.runner(bin, { args: ['--version'] });
-      if (result.notFound) return { status: 'unavailable', detail: 'codex CLI not found on PATH', lastError: null, detectedCapabilities: null };
-      if (result.code === 0) return { status: 'ready', detail: `codex ${result.stdout.trim()} (auth not verified)`, lastError: null, detectedCapabilities: { text: true } };
-      return { status: 'degraded', detail: 'codex --version returned non-zero', lastError: result.stderr.slice(0, 200), detectedCapabilities: null };
+      const version = await this.runner(bin, { args: ['--version'] });
+      if (version.notFound) return { status: 'unavailable', detail: 'codex CLI not found on PATH', lastError: null, detectedCapabilities: null };
+      if (version.code !== 0) return { status: 'degraded', detail: 'codex --version returned non-zero', lastError: version.stderr.slice(0, 200), detectedCapabilities: null };
+      const auth = await this.runner(bin, { args: ['login', 'status'] });
+      const authenticated = auth.code === 0 && /logged in/i.test(`${auth.stdout}\n${auth.stderr}`);
+      if (!authenticated) return { status: 'degraded', detail: `codex ${version.stdout.trim()}`, lastError: 'not authenticated', detectedCapabilities: { text: true } };
+      return { status: 'ready', detail: `codex ${version.stdout.trim()} · authenticated`, lastError: null, detectedCapabilities: { text: true } };
     } catch (err) {
       return { status: 'unavailable', detail: null, lastError: String(err), detectedCapabilities: null };
     }

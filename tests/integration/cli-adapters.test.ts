@@ -69,6 +69,15 @@ describe('ClaudeCliAdapter', () => {
     const adapter = new ClaudeCliAdapter(fakeRunner({ code: 1, stderr: 'Error: not logged in. Run claude login' }));
     await expect(adapter.invoke(makeRequest('http://x', 'claude_cli'))).rejects.toMatchObject({ errorClass: 'not_authenticated' });
   });
+
+  it('checks both CLI presence and authentication readiness', async () => {
+    const runner: ProcessRunner = async (_bin, options) => options.args[0] === '--version'
+      ? { stdout: '1.2.3', stderr: '', code: 0, notFound: false }
+      : { stdout: JSON.stringify({ loggedIn: true, authMethod: 'subscription' }), stderr: '', code: 0, notFound: false };
+    const report = await new ClaudeCliAdapter(runner).checkReadiness(makeRequest('http://x', 'claude_cli').channel);
+    expect(report).toMatchObject({ status: 'ready', lastError: null });
+    expect(report.detail).toContain('authenticated');
+  });
 });
 
 describe('CodexCliAdapter', () => {
@@ -88,5 +97,13 @@ describe('CodexCliAdapter', () => {
   it('maps a missing CLI to cli_missing', async () => {
     const adapter = new CodexCliAdapter(fakeRunner({ notFound: true, code: null }));
     await expect(adapter.invoke(makeRequest('http://x', 'codex_cli'))).rejects.toMatchObject({ errorClass: 'cli_missing' });
+  });
+
+  it('checks the local login status without invoking a model', async () => {
+    const runner: ProcessRunner = async (_bin, options) => options.args[0] === '--version'
+      ? { stdout: 'codex 1.0', stderr: '', code: 0, notFound: false }
+      : { stdout: 'Logged in using ChatGPT', stderr: '', code: 0, notFound: false };
+    const report = await new CodexCliAdapter(runner).checkReadiness(makeRequest('http://x', 'codex_cli').channel);
+    expect(report.status).toBe('ready');
   });
 });
