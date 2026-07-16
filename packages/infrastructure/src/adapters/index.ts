@@ -1,5 +1,13 @@
 export { FakeChannelAdapter } from './fake-adapter.ts';
 export type { FakeBehavior } from './fake-adapter.ts';
 export { ManualChannelAdapter } from './manual-adapter.ts';
+export { OpenAICompatibleAdapter } from './openai-compatible-adapter.ts';
+export { AnthropicAdapter } from './anthropic-adapter.ts';
+export { GeminiAdapter } from './gemini-adapter.ts';
+export { ClaudeCliAdapter } from './cli/claude-cli-adapter.ts';
+export { CodexCliAdapter } from './cli/codex-cli-adapter.ts';
+export { runProcess, flattenConversation, classifyCliFailure } from './cli/spawn.ts';
+export type { ProcessRunner, ProcessResult, RunProcessOptions } from './cli/spawn.ts';
+export { classifyHttpStatus, classifyFetchError } from './http/error-classifier.ts';
 export { EnvFileSecretResolver, EnvSecretResolver } from './secret-resolver.ts';
 export { DefaultAdapterRegistry, createAdapterRegistry } from './registry.ts';
