@@ -11,12 +11,12 @@ import SettingsConfig from '../components/config/SettingsConfig.vue';
 const config = useConfigStore();
 const tab = ref<'channels' | 'models' | 'experts' | 'coordinator' | 'prompts' | 'settings'>('channels');
 const tabs = [
-  ['channels', 'Channels'],
-  ['models', 'Models'],
-  ['experts', 'Experts'],
-  ['coordinator', 'Coordinator'],
-  ['prompts', 'Prompts'],
-  ['settings', 'Settings'],
+  ['channels', '渠道'],
+  ['models', '模型'],
+  ['experts', '专家'],
+  ['coordinator', '调度'],
+  ['prompts', '提示词'],
+  ['settings', '设置'],
 ] as const;
 
 onMounted(() => {
@@ -37,6 +37,6 @@ onMounted(() => {
       <PromptsConfig v-else-if="tab === 'prompts'" />
       <SettingsConfig v-else-if="tab === 'settings'" />
     </div>
-    <div v-else class="pad muted">Loading config…</div>
+    <div v-else class="pad muted">载入配置…</div>
   </div>
 </template>

@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import { api } from '../../api/client.ts';
 import { useConfigStore } from '../../stores/config.ts';
 import type { Channel } from '../../api/types.ts';
+import { readinessLabel } from '../../ui/labels.ts';
 
 const config = useConfigStore();
 const channels = computed(() => config.bundle?.channels ?? []);
@@ -60,40 +61,40 @@ function readinessClass(s: string): string {
 </script>
 
 <template>
-  <div class="spread"><h3>Channels</h3><button class="small" @click="adding ? cancelEdit() : adding = true">{{ adding ? 'Close editor' : '+ Add channel' }}</button></div>
-  <p class="muted small">API keys live in env vars or <span class="mono">config/secrets.local.json</span> and are referenced by name — never stored here.</p>
+  <div class="spread"><h3>渠道</h3><button class="small" @click="adding ? cancelEdit() : adding = true">{{ adding ? '关闭编辑器' : '+ 新增渠道' }}</button></div>
+  <p class="muted small">API key 存在环境变量或 <span class="mono">config/secrets.local.json</span> 中，这里只引用名字，绝不保存明文。</p>
 
   <div v-if="adding" class="card"><div class="body" style="border-top: none">
     <div class="row">
-      <div style="flex: 1"><label>Label</label><input v-model="form.label" /></div>
-      <div style="flex: 1"><label>Adapter</label><select v-model="form.adapterType"><option v-for="a in adapters" :key="a" :value="a">{{ a }}</option></select></div>
+      <div style="flex: 1"><label>名称</label><input v-model="form.label" /></div>
+      <div style="flex: 1"><label>适配器</label><select v-model="form.adapterType"><option v-for="a in adapters" :key="a" :value="a">{{ a }}</option></select></div>
     </div>
     <label>Base URL</label><input v-model="form.baseUrl" placeholder="https://api.example.com/v1" />
-    <label>Secret reference (env var / secrets key)</label><input v-model="form.secretRef" placeholder="MY_API_KEY" />
+    <label>密钥引用（环境变量 / secrets 文件里的键名）</label><input v-model="form.secretRef" placeholder="MY_API_KEY" />
     <div class="row">
-      <div style="flex: 1"><label>CLI binary</label><input v-model="form.cliBinary" placeholder="claude" /></div>
-      <div style="flex: 2"><label>CLI arguments (space separated)</label><input v-model="form.cliArgs" /></div>
-      <div><label>Priority</label><input type="number" v-model.number="form.priority" /></div>
+      <div style="flex: 1"><label>CLI 程序</label><input v-model="form.cliBinary" placeholder="claude" /></div>
+      <div style="flex: 2"><label>CLI 参数（空格分隔）</label><input v-model="form.cliArgs" /></div>
+      <div><label>优先级</label><input type="number" v-model.number="form.priority" /></div>
     </div>
-    <label>Capabilities</label>
+    <label>能力</label>
     <div class="row"><span v-for="key in capabilityKeys" :key="key" class="chip" :class="{ on: form.capabilities[key] }" @click="form.capabilities[key] = !form.capabilities[key]">{{ key }}</span></div>
-    <button class="primary small" style="margin-top: 8px" :disabled="!form.label" @click="create">{{ editingId ? 'Save channel' : 'Create' }}</button>
+    <button class="primary small" style="margin-top: 8px" :disabled="!form.label" @click="create">{{ editingId ? '保存渠道' : '创建' }}</button>
   </div></div>
   <div v-if="error" class="err-text small">{{ error }}</div>
 
   <table class="table">
-    <thead><tr><th>Channel</th><th>Adapter</th><th>Readiness</th><th>Secret</th><th>Enabled</th><th></th></tr></thead>
+    <thead><tr><th>渠道</th><th>适配器</th><th>就绪状态</th><th>密钥</th><th>启用</th><th></th></tr></thead>
     <tbody>
       <tr v-for="c in channels" :key="c.id">
         <td>{{ c.label }}<div class="small muted mono">{{ c.baseUrl || c.cliBinary || '—' }}</div></td>
         <td class="small">{{ c.adapterType }}</td>
-        <td><span class="badge" :class="readinessClass(c.readiness.status)">{{ c.readiness.status }}</span><div v-if="c.readiness.lastError" class="small err-text">{{ c.readiness.lastError }}</div></td>
-        <td><span v-if="c.secretRef" class="badge" :class="c.secretPresent ? 'ok' : 'warn'">{{ c.secretPresent ? 'present' : 'missing' }}</span><span v-else class="small muted">—</span></td>
-        <td><button class="small ghost" @click="toggle(c)">{{ c.enabled ? 'on' : 'off' }}</button></td>
+        <td><span class="badge" :class="readinessClass(c.readiness.status)">{{ readinessLabel(c.readiness.status) }}</span><div v-if="c.readiness.lastError" class="small err-text">{{ c.readiness.lastError }}</div></td>
+        <td><span v-if="c.secretRef" class="badge" :class="c.secretPresent ? 'ok' : 'warn'">{{ c.secretPresent ? '已配置' : '缺失' }}</span><span v-else class="small muted">—</span></td>
+        <td><button class="small ghost" @click="toggle(c)">{{ c.enabled ? '启用' : '停用' }}</button></td>
         <td class="row">
-          <button class="small" :disabled="busy === c.id" @click="test(c)">Test</button>
-          <button class="small ghost" @click="edit(c)">Edit</button>
-          <button class="small ghost" @click="withReload(c.id, () => api.deleteChannel(c.id))">Delete</button>
+          <button class="small" :disabled="busy === c.id" @click="test(c)">测试</button>
+          <button class="small ghost" @click="edit(c)">编辑</button>
+          <button class="small ghost" @click="withReload(c.id, () => api.deleteChannel(c.id))">删除</button>
         </td>
       </tr>
     </tbody>

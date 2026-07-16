@@ -4,6 +4,7 @@ import type { ConsultationDetail } from '../api/types.ts';
 import { useConfigStore } from '../stores/config.ts';
 import { api } from '../api/client.ts';
 import { useConsultationsStore } from '../stores/consultations.ts';
+import { statusLabel, statusTone } from '../ui/labels.ts';
 
 const props = defineProps<{ detail: ConsultationDetail; modelValue: 'all' | 'failed' | 'manual' }>();
 const emit = defineEmits<{ 'update:modelValue': ['all' | 'failed' | 'manual'] }>();
@@ -30,13 +31,6 @@ const grouped = computed(() => {
   return [...groups.entries()];
 });
 
-function badgeClass(s: string): string {
-  if (s === 'completed') return 'ok';
-  if (s.startsWith('failed') || s === 'interrupted') return 'err';
-  if (s === 'waiting_manual' || s === 'manual_pending') return 'warn';
-  if (s === 'idle') return '';
-  return 'info';
-}
 const pendingCount = computed(() => props.detail.pendingManual.length);
 const available = computed(() => {
   const selected = new Set(props.detail.experts.map((e) => e.membership.expertId));
@@ -50,28 +44,28 @@ async function addExpert(expertId: string): Promise<void> {
 
 <template>
   <div class="pad">
-    <div class="spread"><strong>Experts</strong><span class="small muted">{{ detail.experts.length }}</span></div>
-    <div class="row" style="margin: 6px 0">
-      <span class="pill" :class="{ active: modelValue === 'all' }" @click="emit('update:modelValue', 'all')">All</span>
-      <span class="pill" :class="{ active: modelValue === 'failed' }" @click="emit('update:modelValue', 'failed')">Failed</span>
-      <span class="pill" :class="{ active: modelValue === 'manual' }" @click="emit('update:modelValue', 'manual')">Manual{{ pendingCount ? ` (${pendingCount})` : '' }}</span>
+    <div class="spread"><strong class="small">专家</strong><span class="small muted">{{ detail.experts.length }}</span></div>
+    <div class="row" style="margin: 8px 0">
+      <span class="pill" :class="{ active: modelValue === 'all' }" @click="emit('update:modelValue', 'all')">全部</span>
+      <span class="pill" :class="{ active: modelValue === 'failed' }" @click="emit('update:modelValue', 'failed')">失败</span>
+      <span class="pill" :class="{ active: modelValue === 'manual' }" @click="emit('update:modelValue', 'manual')">人工{{ pendingCount ? `（${pendingCount}）` : '' }}</span>
     </div>
-    <div v-for="[familyId, experts] in grouped" :key="familyId" style="margin-bottom: 8px">
+    <div v-for="[familyId, experts] in grouped" :key="familyId" style="margin-bottom: 10px">
       <div class="small muted" style="margin: 4px 0">{{ config.familyLabel(familyId) }}</div>
       <div v-for="e in experts" :key="e.id" class="spread" style="padding: 2px 0">
-        <span class="small">{{ e.label }}</span>
-        <span class="badge" :class="badgeClass(e.status)">{{ e.status }}</span>
+        <span class="small row" style="gap: 6px"><span class="dot" :class="statusTone(e.status)"></span>{{ e.label }}</span>
+        <span class="small muted">{{ e.status === 'idle' ? '' : statusLabel(e.status) }}</span>
       </div>
     </div>
     <details v-if="available.length" style="margin-top: 10px">
-      <summary class="small muted">Add experts</summary>
+      <summary class="small muted" style="cursor: pointer">添加专家</summary>
       <div class="row" style="margin-top: 6px">
         <button v-for="e in available" :key="e.id" class="small ghost" :disabled="store.busy" @click="addExpert(e.id)">+ {{ e.label }}</button>
       </div>
     </details>
 
-    <div v-if="detail.attachments.length" style="margin-top: 12px">
-      <div class="small muted">Attachments</div>
+    <div v-if="detail.attachments.length" style="margin-top: 14px">
+      <div class="small muted">附件</div>
       <div v-for="a in detail.attachments" :key="a.id" class="small" style="padding: 2px 0">
         {{ a.kind === 'image' ? '▧' : '▤' }} {{ a.name }}
       </div>

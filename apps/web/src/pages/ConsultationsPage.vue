@@ -66,7 +66,7 @@ async function create(): Promise<void> {
   form.error = '';
   try {
     const created = await api.createConsultation({
-      title: form.title || 'Untitled consultation',
+      title: form.title || '未命名会诊',
       interactionMode: form.interactionMode,
       expertSet: form.expertSet || undefined,
       expertIds: form.expertSet ? undefined : [...selectedExperts.value],
@@ -97,59 +97,61 @@ function finiteBudget(value: unknown): number | null {
     <div class="col-left">
       <ConsultationList />
     </div>
-    <div class="col-center pad">
-      <h2>New consultation</h2>
-      <p class="muted small">Convene a panel of models on a valuable question. Pick a mode and an expert set.</p>
+    <div class="col-center">
+      <div class="narrow">
+        <h2 style="margin-top: 0">新建会诊</h2>
+        <p class="muted small">把一个值得深究的问题交给一组模型，逐一比较它们的回答。</p>
 
-      <label>Title</label>
-      <input v-model="form.title" placeholder="e.g. Reading of chapter 3" />
+        <label>标题</label>
+        <input v-model="form.title" placeholder="例如：第三章文本细读" />
 
-      <label>Mode</label>
-      <div class="row">
-        <span class="pill" :class="{ active: form.interactionMode === 'manual' }" @click="form.interactionMode = 'manual'">Manual — you drive</span>
-        <span class="pill" :class="{ active: form.interactionMode === 'agent' }" @click="form.interactionMode = 'agent'">Agent — a coordinator drives</span>
-      </div>
+        <label>模式</label>
+        <div class="row">
+          <span class="pill" :class="{ active: form.interactionMode === 'manual' }" @click="form.interactionMode = 'manual'">手动 · 由你主持</span>
+          <span class="pill" :class="{ active: form.interactionMode === 'agent' }" @click="form.interactionMode = 'agent'">代理 · 调度模型主持</span>
+        </div>
 
-      <label>Expert set</label>
-      <select v-model="form.expertSet">
-        <option value="">(choose experts later)</option>
-        <option v-for="s in sets" :key="s.id" :value="s.key">{{ s.label }} — {{ s.expertIds.length }} experts</option>
-      </select>
-      <div v-if="!form.expertSet" class="row" style="margin-top: 6px">
-        <span
-          v-for="expert in config.enabledExperts"
-          :key="expert.id"
-          class="chip"
-          :class="{ on: selectedExperts.has(expert.id) }"
-          @click="toggleExpert(expert.id)"
-        >{{ expert.label }}</span>
-      </div>
+        <label>专家集合</label>
+        <select v-model="form.expertSet">
+          <option value="">（手动挑选专家）</option>
+          <option v-for="s in sets" :key="s.id" :value="s.key">{{ s.label }} — {{ s.expertIds.length }} 位专家</option>
+        </select>
+        <div v-if="!form.expertSet" class="row" style="margin-top: 8px">
+          <span
+            v-for="expert in config.enabledExperts"
+            :key="expert.id"
+            class="chip"
+            :class="{ on: selectedExperts.has(expert.id) }"
+            @click="toggleExpert(expert.id)"
+          >{{ expert.label }}</span>
+        </div>
 
-      <label>Shared material (optional, long text)</label>
-      <textarea v-model="form.sharedMaterial" placeholder="Paste the article / spec / code under review…" rows="6" />
+        <label>共享材料（可选，支持长文本）</label>
+        <textarea v-model="form.sharedMaterial" placeholder="粘贴要评审的文章 / 方案 / 代码…" rows="6" />
 
-      <label>Origin prompt (optional)</label>
-      <textarea v-model="form.originPrompt" placeholder="The core question" rows="2" />
+        <label>核心问题（可选）</label>
+        <textarea v-model="form.originPrompt" placeholder="你最想问的问题" rows="2" />
 
-      <label>Attachments (images and text files, optional)</label>
-      <input type="file" multiple accept="image/*,text/*,.md,.json,.csv" @change="addFiles" />
-      <div class="row" style="margin-top: 5px">
-        <span v-for="(a, index) in attachments" :key="`${a.name}-${index}`" class="chip on">
-          {{ a.name }} · {{ Math.ceil(a.byteSize / 1024) }} KiB
-          <button class="ghost small" @click="attachments.splice(index, 1)">×</button>
-        </span>
-      </div>
+        <label>附件（图片与文本文件，可选）</label>
+        <input type="file" multiple accept="image/*,text/*,.md,.json,.csv" @change="addFiles" />
+        <div class="row" style="margin-top: 6px">
+          <span v-for="(a, index) in attachments" :key="`${a.name}-${index}`" class="chip on">
+            {{ a.name }} · {{ Math.ceil(a.byteSize / 1024) }} KiB
+            <button class="ghost small" @click="attachments.splice(index, 1)">×</button>
+          </span>
+        </div>
 
-      <label>Budget and premium policy</label>
-      <div class="row">
-        <span class="chip" :class="{ on: form.premiumEnabled }" @click="form.premiumEnabled = !form.premiumEnabled">Premium routes for this consultation</span>
-        <input type="number" min="0" step="0.01" v-model.number="form.perRoundBudgetUsd" placeholder="Per-round USD (optional)" style="max-width: 190px" />
-        <input type="number" min="0" step="0.01" v-model.number="form.perConsultationBudgetUsd" placeholder="Consultation USD (optional)" style="max-width: 210px" />
-      </div>
+        <label>预算与贵价路由</label>
+        <div class="row">
+          <span class="chip" :class="{ on: form.premiumEnabled }" @click="form.premiumEnabled = !form.premiumEnabled">本次会诊允许贵价路由</span>
+          <input type="number" min="0" step="0.01" v-model.number="form.perRoundBudgetUsd" placeholder="单轮预算 USD（可选）" style="max-width: 180px" />
+          <input type="number" min="0" step="0.01" v-model.number="form.perConsultationBudgetUsd" placeholder="整场预算 USD（可选）" style="max-width: 180px" />
+        </div>
 
-      <div class="row" style="margin-top: 12px">
-        <button class="primary" :disabled="form.creating" @click="create">Create consultation</button>
-        <span v-if="form.error" class="err-text small">{{ form.error }}</span>
+        <div class="row" style="margin-top: 18px">
+          <button class="primary" :disabled="form.creating" @click="create">创建会诊</button>
+          <span v-if="form.error" class="err-text small">{{ form.error }}</span>
+        </div>
       </div>
     </div>
   </div>

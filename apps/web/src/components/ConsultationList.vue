@@ -2,6 +2,7 @@
 import { onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useConsultationsStore } from '../stores/consultations.ts';
+import { modeLabel } from '../ui/labels.ts';
 
 const store = useConsultationsStore();
 const route = useRoute();
@@ -13,9 +14,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="pad spread">
-    <strong>Consultations</strong>
-    <a href="#" class="small" @click.prevent="router.push('/')">+ New</a>
+  <div class="pad spread" style="padding: 8px 10px">
+    <strong>会诊</strong>
+    <a href="#" class="small" @click.prevent="router.push('/')">+ 新建</a>
   </div>
   <div
     v-for="c in store.list"
@@ -25,7 +26,7 @@ onMounted(() => {
     @click="router.push(`/c/${c.id}`)"
   >
     <div class="title">{{ c.title }}</div>
-    <div class="meta">{{ c.interactionMode }} · {{ new Date(c.updatedAt).toLocaleString() }}</div>
+    <div class="meta">{{ modeLabel(c.interactionMode) }} · {{ new Date(c.updatedAt).toLocaleString() }}</div>
   </div>
-  <div v-if="store.list.length === 0" class="pad muted small">No consultations yet.</div>
+  <div v-if="store.list.length === 0" class="pad muted small">还没有会诊。</div>
 </template>

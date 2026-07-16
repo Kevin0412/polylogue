@@ -4,6 +4,7 @@ import type { DispatchView } from '../api/types.ts';
 import { api } from '../api/client.ts';
 import { useConsultationsStore } from '../stores/consultations.ts';
 import { useConfigStore } from '../stores/config.ts';
+import { costTypeLabel, statusLabel, statusTone } from '../ui/labels.ts';
 
 const props = defineProps<{ view: DispatchView; defaultOpen?: boolean }>();
 const store = useConsultationsStore();
@@ -17,13 +18,19 @@ const status = computed(() => latest.value?.status ?? props.view.dispatch.status
 const expertLabel = computed(() => config.expertLabel(props.view.dispatch.expertId));
 const answer = computed(() => props.view.assistantMessage?.content ?? '');
 const copyPrompt = computed(() => latest.value?.actualPrompt || props.view.dispatch.finalExpertPrompt);
+const metaText = computed(() => {
+  const call = latest.value;
+  if (!call) return '';
+  const parts = [
+    config.modelLabel(call.modelId),
+    config.channelLabel(call.channelId),
+    call.usage?.totalTokens ? `${call.usage.totalTokens} tokens` : '',
+    costTypeLabel(call.costType),
+    call.estimatedCost != null ? `$${call.estimatedCost.toFixed(4)}` : '',
+  ];
+  return parts.filter(Boolean).join(' · ');
+});
 
-function badgeClass(s: string): string {
-  if (s === 'completed') return 'ok';
-  if (s.startsWith('failed') || s === 'interrupted') return 'err';
-  if (s === 'waiting_manual' || s === 'manual_pending') return 'warn';
-  return 'info';
-}
 function copy(text: string): void {
   void navigator.clipboard?.writeText(text);
 }
@@ -60,52 +67,49 @@ async function act(fn: (invId: string) => Promise<unknown>): Promise<void> {
 <template>
   <div class="card">
     <div class="head" @click="open = !open">
-      <span>{{ open ? '▾' : '▸' }}</span>
+      <span class="dot" :class="statusTone(status)"></span>
       <strong>{{ expertLabel }}</strong>
-      <span class="badge" :class="badgeClass(status)">{{ status }}</span>
+      <span class="small muted">{{ statusLabel(status) }}</span>
       <span class="grow"></span>
-      <span v-if="latest?.usage?.totalTokens" class="badge">{{ latest.usage.totalTokens }} tok</span>
-      <span v-if="latest" class="badge">{{ config.modelLabel(latest.modelId) }}</span>
-      <span v-if="latest" class="badge">{{ config.channelLabel(latest.channelId) }}</span>
-      <span v-if="latest" class="badge">{{ latest.costType }}</span>
-      <span v-if="latest?.estimatedCost != null" class="badge">${{ latest.estimatedCost.toFixed(4) }}</span>
+      <span class="muted small">{{ open ? '收起' : '展开' }}</span>
     </div>
     <div v-if="open" class="body">
       <div v-if="answer" class="content">{{ answer }}</div>
-      <div v-else class="muted small">No response yet.</div>
+      <div v-else class="muted small">暂无回复。</div>
 
-      <details style="margin-top: 8px">
-        <summary class="small muted">Actual prompt sent{{ view.dispatch.purpose ? ` · ${view.dispatch.purpose}` : '' }}</summary>
+      <details style="margin-top: 10px">
+        <summary class="small muted" style="cursor: pointer">实际发送的提示词{{ view.dispatch.purpose ? ` · ${view.dispatch.purpose}` : '' }}</summary>
         <div class="mono prompt-preview">{{ copyPrompt }}</div>
       </details>
 
-      <div v-if="status === 'waiting_manual' || status === 'manual_pending'" style="margin-top: 8px">
-        <div class="small muted">Paste this into the model's web app, then bring the reply back:</div>
-        <div class="mono" style="background: var(--bg); padding: 6px; border: 1px solid var(--border); border-radius: 4px; max-height: 120px; overflow: auto">{{ copyPrompt }}</div>
-        <button class="ghost small" @click="copy(copyPrompt)">Copy prompt</button>
-        <textarea v-model="manualText" placeholder="Paste the model's reply…" rows="3" style="margin-top: 6px" />
-        <div class="row">
-          <button class="primary small" :disabled="!manualText" @click="submitManual">Save reply</button>
-          <button class="ghost small" @click="skipManual">Skip and continue</button>
+      <div v-if="status === 'waiting_manual' || status === 'manual_pending'" style="margin-top: 10px">
+        <div class="small muted">把下面的提示词复制到该模型的网页对话里，再把回答粘贴回来：</div>
+        <div class="mono prompt-preview">{{ copyPrompt }}</div>
+        <button class="ghost small" @click="copy(copyPrompt)">复制提示词</button>
+        <textarea v-model="manualText" placeholder="粘贴模型的回答…" rows="3" style="margin-top: 6px" />
+        <div class="row" style="margin-top: 6px">
+          <button class="primary small" :disabled="!manualText" @click="submitManual">保存回复</button>
+          <button class="ghost small" @click="skipManual">跳过并继续</button>
         </div>
       </div>
 
-      <div v-if="status.startsWith('failed')" style="margin-top: 8px">
-        <div class="err-text small">{{ latest?.errorClass }}: {{ latest?.rawError }}</div>
-        <div class="row" style="margin-top: 4px">
-          <button class="small" @click="act(api.retry)">Retry</button>
-          <button class="small" @click="act(api.fallback)">Try next channel</button>
-          <button class="small ghost" @click="act(api.cancel)">Ignore</button>
+      <div v-if="status.startsWith('failed')" style="margin-top: 10px">
+        <div class="err-text small">{{ latest?.errorClass }}：{{ latest?.rawError }}</div>
+        <div class="row" style="margin-top: 6px">
+          <button class="small" @click="act(api.retry)">原渠道重试</button>
+          <button class="small" @click="act(api.fallback)">换下一渠道</button>
+          <button class="small ghost" @click="act(api.cancel)">忽略</button>
         </div>
       </div>
 
-      <div v-if="status === 'completed'" style="margin-top: 10px">
-        <label>Follow up with {{ expertLabel }} only</label>
+      <div v-if="status === 'completed'" style="margin-top: 12px">
         <div class="row">
-          <input v-model="followupText" :placeholder="`Ask ${expertLabel}…`" style="flex: 1" @keyup.enter="followUp" />
-          <button class="small" :disabled="!followupText.trim() || store.busy" @click="followUp">Ask</button>
+          <input v-model="followupText" :placeholder="`只向 ${expertLabel} 追问…`" style="flex: 1" @keyup.enter="followUp" />
+          <button class="small" :disabled="!followupText.trim() || store.busy" @click="followUp">追问</button>
         </div>
       </div>
+
+      <div v-if="metaText" class="meta-line">{{ metaText }}</div>
     </div>
   </div>
 </template>

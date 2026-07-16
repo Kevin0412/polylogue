@@ -5,6 +5,7 @@ import ResponseCard from './ResponseCard.vue';
 import { api } from '../api/client.ts';
 import { useConsultationsStore } from '../stores/consultations.ts';
 import { useConfigStore } from '../stores/config.ts';
+import { costTypeLabel, modeLabel, strategyLabel } from '../ui/labels.ts';
 
 const props = defineProps<{ round: RoundView; filter: 'all' | 'failed' | 'manual' }>();
 const store = useConsultationsStore();
@@ -30,6 +31,18 @@ const planError = computed(() => {
 const planCall = computed(() => props.round.planMessage?.metadata?.coordinatorCall as CallAudit | null ?? null);
 const synthesisCall = computed(() => synthesis.value?.metadata?.coordinatorCall as CallAudit | null ?? null);
 
+function auditText(call: CallAudit | null): string {
+  if (!call) return '';
+  const parts = [
+    call.modelId ? config.modelLabel(call.modelId) : '',
+    call.channelId ? config.channelLabel(call.channelId) : '',
+    call.usage?.totalTokens ? `${call.usage.totalTokens} tokens` : '',
+    call.costType ? costTypeLabel(call.costType) : '',
+    call.estimatedCost != null ? `$${call.estimatedCost.toFixed(4)}` : '',
+  ];
+  return parts.filter(Boolean).join(' · ');
+}
+
 function statusOf(d: RoundView['dispatches'][number]): string {
   return d.invocations.at(-1)?.status ?? d.dispatch.status;
 }
@@ -42,47 +55,38 @@ const awaitingApproval = computed(() => isAgent.value && Boolean(plan.value) && 
 </script>
 
 <template>
-  <div style="margin: 14px 0">
-    <div class="spread">
-      <div class="small muted">Round {{ round.round.index + 1 }} · {{ round.round.mode }}<span v-if="isAgent"> · {{ strategy }}</span></div>
-      <div class="small muted">{{ round.dispatches.length }} experts</div>
+  <div style="margin: 22px 0">
+    <div class="spread small muted">
+      <span>第 {{ round.round.index + 1 }} 轮 · {{ modeLabel(round.round.mode) }}<template v-if="isAgent && strategy"> · {{ strategyLabel(strategy) }}</template></span>
+      <span>{{ round.dispatches.length }} 位专家</span>
     </div>
-    <div v-if="humanText" class="card"><div class="body content" style="border-top: none; padding-top: 10px"><strong class="muted small">You:</strong> {{ humanText }}</div></div>
+
+    <div v-if="humanText" class="msg-user">{{ humanText }}</div>
 
     <details v-if="isAgent && (plan || planError)" class="card">
       <summary class="head">
-        <strong>Dispatch plan</strong>
-        <span v-if="plan?.strategy" class="badge info">{{ plan.strategy }}</span>
-        <span v-if="planCall?.modelId" class="badge">{{ config.modelLabel(planCall.modelId) }}</span>
-        <span v-if="planCall?.channelId" class="badge">{{ config.channelLabel(planCall.channelId) }}</span>
-        <span v-if="planCall?.usage?.totalTokens" class="badge">{{ planCall.usage.totalTokens }} tok</span>
-        <span v-if="planCall?.costType" class="badge">{{ planCall.costType }}</span>
-        <span v-if="planCall?.estimatedCost != null" class="badge">${{ planCall.estimatedCost.toFixed(4) }}</span>
-        <span class="small muted">{{ plan?.reason || planError }}</span>
+        <strong class="small">调度计划</strong>
+        <span v-if="plan?.strategy" class="badge info">{{ strategyLabel(plan.strategy) }}</span>
+        <span class="small muted" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ plan?.reason || planError }}</span>
       </summary>
       <div class="body">
-        <div v-if="planError" class="err-text small">Plan validation failed; no blind fallback was executed: {{ planError }}</div>
+        <div v-if="planError" class="err-text small">计划未通过校验，系统没有盲目执行：{{ planError }}</div>
         <div v-for="item in plan?.dispatches ?? []" :key="item.expertId" class="small" style="padding: 3px 0">
-          <strong>{{ item.expertId }}</strong> · {{ item.purpose || 'general consultation' }}
+          <strong>{{ config.expertLabel(item.expertId) }}</strong> · {{ item.purpose || '常规咨询' }}
         </div>
-        <button v-if="awaitingApproval" class="primary small" :disabled="store.busy" style="margin-top: 8px" @click="store.run(() => api.executeAgentPlan(round.round.consultationId, round.round.id))">Approve and execute plan</button>
+        <div v-if="auditText(planCall)" class="meta-line">{{ auditText(planCall) }}</div>
+        <button v-if="awaitingApproval" class="primary small" :disabled="store.busy" style="margin-top: 8px" @click="store.run(() => api.executeAgentPlan(round.round.consultationId, round.round.id))">批准并执行计划</button>
       </div>
     </details>
 
-    <div v-if="synthesis" class="card" style="border-color: var(--accent-dim)">
-      <div class="head">
-        <strong>Coordinator synthesis</strong><span class="badge info">agent</span>
-        <span v-if="synthesisCall?.modelId" class="badge">{{ config.modelLabel(synthesisCall.modelId) }}</span>
-        <span v-if="synthesisCall?.channelId" class="badge">{{ config.channelLabel(synthesisCall.channelId) }}</span>
-        <span v-if="synthesisCall?.usage?.totalTokens" class="badge">{{ synthesisCall.usage.totalTokens }} tok</span>
-        <span v-if="synthesisCall?.costType" class="badge">{{ synthesisCall.costType }}</span>
-        <span v-if="synthesisCall?.estimatedCost != null" class="badge">${{ synthesisCall.estimatedCost.toFixed(4) }}</span>
-      </div>
-      <div class="body content">{{ synthesis.content }}</div>
+    <div v-if="synthesis" class="synthesis">
+      <div class="block-label">协调者综合</div>
+      <div class="content">{{ synthesis.content }}</div>
+      <div v-if="auditText(synthesisCall)" class="meta-line">{{ auditText(synthesisCall) }}</div>
     </div>
 
-    <div class="small muted" v-if="isAgent && shown.length">Expert answers (raw)</div>
+    <div class="small muted" v-if="isAgent && shown.length" style="margin-top: 10px">专家原始回答</div>
     <ResponseCard v-for="d in shown" :key="d.dispatch.id" :view="d" :default-open="!isAgent && shown.length <= 3" />
-    <div v-if="shown.length === 0" class="muted small pad">No dispatches match this filter.</div>
+    <div v-if="shown.length === 0" class="muted small" style="margin: 10px 0">没有符合当前筛选的调用。</div>
   </div>
 </template>

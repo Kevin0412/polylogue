@@ -45,7 +45,7 @@ describe('ResponseCard', () => {
       global: { plugins: [pinia] },
     });
     await wrapper.find('textarea').setValue('Pasted expert answer');
-    const save = wrapper.findAll('button').find((node) => node.text() === 'Save reply')!;
+    const save = wrapper.findAll('button').find((node) => node.text() === '保存回复')!;
     await save.trigger('click');
     await flushPromises();
 

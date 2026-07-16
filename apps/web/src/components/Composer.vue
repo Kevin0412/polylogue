@@ -129,54 +129,66 @@ async function sendAgent(): Promise<void> {
 
 <template>
   <div class="composer">
-    <template v-if="mode === 'manual'">
-      <div class="row" style="margin-bottom: 6px">
-        <span class="small muted">Send to:</span>
-        <span
-          v-for="e in experts"
-          :key="e.id"
-          class="chip"
-          :class="{ on: selected.has(e.id) }"
-          @click="toggle(e.id)"
-        >{{ e.label }}</span>
-      </div>
-      <div class="row" style="margin-bottom: 6px">
-        <span class="pill" :class="{ active: strategy === 'verbatim_broadcast' }" @click="strategy = 'verbatim_broadcast'">Verbatim (compare models)</span>
-        <span class="pill" :class="{ active: strategy === 'wrapped_broadcast' }" @click="strategy = 'wrapped_broadcast'">Wrapped (shared note)</span>
-        <span class="pill" :class="{ active: strategy === 'specialized' }" @click="strategy = 'specialized'">Different prompt per expert</span>
-        <button v-if="lastPrompt" class="ghost small" @click="text = lastPrompt">Reuse last prompt</button>
-      </div>
-      <input v-if="strategy === 'wrapped_broadcast'" v-model="note" placeholder="Shared task note (all experts see this, plus your exact words)" style="margin-bottom: 6px" />
-      <template v-if="strategy === 'specialized'">
+    <div class="composer-inner">
+      <template v-if="mode === 'manual'">
         <div class="row" style="margin-bottom: 6px">
-          <input v-model="text" placeholder="Optional seed prompt" style="flex: 1" />
-          <button class="small" :disabled="!text" @click="seedSpecialized">Copy seed to selected</button>
+          <span class="small muted">发送给</span>
+          <span
+            v-for="e in experts"
+            :key="e.id"
+            class="chip"
+            :class="{ on: selected.has(e.id) }"
+            @click="toggle(e.id)"
+          >{{ e.label }}</span>
         </div>
-        <label v-for="e in experts.filter((item) => selected.has(item.id))" :key="e.id">
-          {{ e.label }}
-          <textarea v-model="specializedPrompts[e.id]" :placeholder="`Task for ${e.label}`" rows="2" />
-        </label>
+        <div class="row" style="margin-bottom: 8px">
+          <span class="pill" :class="{ active: strategy === 'verbatim_broadcast' }" @click="strategy = 'verbatim_broadcast'">原样广播 · 比较模型</span>
+          <span class="pill" :class="{ active: strategy === 'wrapped_broadcast' }" @click="strategy = 'wrapped_broadcast'">附加统一说明</span>
+          <span class="pill" :class="{ active: strategy === 'specialized' }" @click="strategy = 'specialized'">按专家分别出题</span>
+          <button v-if="lastPrompt" class="ghost small" @click="text = lastPrompt">复用上一条提示词</button>
+        </div>
+        <input v-if="strategy === 'wrapped_broadcast'" v-model="note" placeholder="统一任务说明（所有专家可见；你的原话仍逐字保留）" style="margin-bottom: 8px" />
+        <template v-if="strategy === 'specialized'">
+          <div class="row" style="margin-bottom: 6px">
+            <input v-model="text" placeholder="种子提示词（可选）" style="flex: 1" />
+            <button class="small" :disabled="!text" @click="seedSpecialized">填充到已选专家</button>
+          </div>
+          <label v-for="e in experts.filter((item) => selected.has(item.id))" :key="e.id">
+            {{ e.label }}
+            <textarea v-model="specializedPrompts[e.id]" :placeholder="`给 ${e.label} 的任务`" rows="2" />
+          </label>
+          <div class="row" style="margin: 8px 0 0">
+            <button class="primary" :disabled="store.busy || !canSendManual" @click="sendManual">发送（{{ targets.length }} 位专家）</button>
+            <span v-if="store.error" class="err-text small">{{ store.error }}</span>
+          </div>
+        </template>
+        <div v-else class="composer-box">
+          <textarea v-model="text" placeholder="向专家团提问…（原样广播：每位专家收到完全相同的文字）" rows="2" />
+          <div class="composer-foot">
+            <span v-if="store.error" class="err-text small">{{ store.error }}</span>
+            <span class="grow"></span>
+            <button class="primary" :disabled="store.busy || !canSendManual" @click="sendManual">发送（{{ targets.length }} 位专家）</button>
+          </div>
+        </div>
+        <div v-if="contextRisks.length" class="err-text small" style="margin-top: 6px">
+          <div>上下文预检：以下路由可能超出模型窗口，会被安全跳过。</div>
+          <div v-for="risk in contextRisks" :key="risk.key">
+            {{ risk.label }}：约 {{ risk.estimated }} 输入 + 输出上限 = {{ risk.required }} / {{ risk.limit }}
+          </div>
+        </div>
       </template>
-      <textarea v-else v-model="text" placeholder="Ask the panel… (verbatim: every expert gets these exact words)" rows="3" />
-      <div v-if="contextRisks.length" class="err-text small" style="margin-top: 6px">
-        <div>Context preflight: these routes may exceed their configured model window and will be skipped safely.</div>
-        <div v-for="risk in contextRisks" :key="risk.key">
-          {{ risk.label }}: ~{{ risk.estimated }} input + output cap = {{ risk.required }} / {{ risk.limit }}
-        </div>
-      </div>
-      <div class="row" style="margin-top: 6px">
-        <button class="primary" :disabled="store.busy || !canSendManual" @click="sendManual">Send to {{ targets.length }} expert(s)</button>
-        <span v-if="store.error" class="err-text small">{{ store.error }}</span>
-      </div>
-    </template>
 
-    <template v-else>
-      <div class="small muted" style="margin-bottom: 6px">Talk to the coordinator — it plans, calls experts, and synthesizes.</div>
-      <textarea v-model="text" placeholder="Message the coordinator…" rows="3" />
-      <div class="row" style="margin-top: 6px">
-        <button class="primary" :disabled="store.busy" @click="sendAgent">Send</button>
-        <span v-if="store.error" class="err-text small">{{ store.error }}</span>
-      </div>
-    </template>
+      <template v-else>
+        <div class="composer-hint">与协调者对话——它负责规划、调用专家并综合回答。</div>
+        <div class="composer-box">
+          <textarea v-model="text" placeholder="给协调者发消息…" rows="2" @keydown.enter.exact.prevent="sendAgent" />
+          <div class="composer-foot">
+            <span v-if="store.error" class="err-text small">{{ store.error }}</span>
+            <span class="grow"></span>
+            <button class="primary" :disabled="store.busy" @click="sendAgent">发送</button>
+          </div>
+        </div>
+      </template>
+    </div>
   </div>
 </template>

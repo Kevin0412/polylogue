@@ -35,19 +35,19 @@ async function restore(): Promise<void> {
 </script>
 
 <template>
-  <h3>Prompt templates</h3>
-  <p class="muted small">Every internal prompt is versioned. Each call records the version used. Restore returns to the shipped default.</p>
+  <h3>提示词模板</h3>
+  <p class="muted small">系统内部所有提示词都带版本；每次调用记录实际使用的版本。「恢复默认」回到出厂内容。</p>
   <div class="row">
     <select v-model="selectedKey" style="max-width: 320px">
       <option v-for="p in prompts" :key="p.template.id" :value="p.template.key">{{ p.template.label }}</option>
     </select>
-    <span v-if="selected" class="small muted">{{ selected.versions.length }} version(s) · active v{{ selected.activeVersion?.version }}</span>
+    <span v-if="selected" class="small muted">共 {{ selected.versions.length }} 个版本 · 当前 v{{ selected.activeVersion?.version }}</span>
   </div>
   <p v-if="selected" class="small muted">{{ selected.template.description }}</p>
   <textarea v-model="content" rows="16" class="mono" />
   <div class="row" style="margin-top: 8px">
-    <input v-model="notes" placeholder="version notes (optional)" style="max-width: 300px" />
-    <button class="primary" @click="save">Save as new version</button>
-    <button class="ghost" @click="restore">Restore default</button>
+    <input v-model="notes" placeholder="版本备注（可选）" style="max-width: 300px" />
+    <button class="primary" @click="save">存为新版本</button>
+    <button class="ghost" @click="restore">恢复默认</button>
   </div>
 </template>

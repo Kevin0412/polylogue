@@ -31,7 +31,7 @@ describe('Composer', () => {
       },
       global: { plugins: [createPinia()] },
     });
-    const specialized = wrapper.findAll('.pill').find((node) => node.text().includes('Different prompt'))!;
+    const specialized = wrapper.findAll('.pill').find((node) => node.text().includes('分别出题'))!;
     await specialized.trigger('click');
     const prompts = wrapper.findAll('textarea');
     await prompts[0]!.setValue('Inspect evidence');
@@ -83,7 +83,7 @@ describe('Composer', () => {
 
     await wrapper.find('textarea').setValue('Review this');
 
-    expect(wrapper.text()).toContain('Context preflight');
+    expect(wrapper.text()).toContain('上下文预检');
     expect(wrapper.text()).toContain('Small expert → Tiny model');
   });
 });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useConsultationsStore } from '../stores/consultations.ts';
+import { modeLabel } from '../ui/labels.ts';
 import ConsultationList from '../components/ConsultationList.vue';
 import RoundView from '../components/RoundView.vue';
 import Composer from '../components/Composer.vue';
@@ -35,18 +36,22 @@ onUnmounted(() => store.close());
     <div class="col-left"><ConsultationList /></div>
 
     <div class="col-center" style="display: flex; flex-direction: column">
-      <div v-if="detail" style="flex: 1; overflow-y: auto" class="pad">
-        <div class="spread">
-          <h3 style="margin: 0">{{ detail.consultation.title }}</h3>
-          <span class="badge info">{{ detail.consultation.interactionMode }}</span>
+      <div v-if="detail" style="flex: 1; overflow-y: auto">
+        <div class="conversation">
+          <div class="spread">
+            <h3 style="margin: 0">{{ detail.consultation.title }}</h3>
+            <span class="badge info">{{ modeLabel(detail.consultation.interactionMode) }}</span>
+          </div>
+          <div v-if="detail.consultation.sharedMaterial" class="small muted" style="margin: 4px 0">
+            共享材料 {{ detail.consultation.sharedMaterial.length }} 字
+          </div>
+          <RoundView v-for="r in detail.rounds" :key="r.round.id" :round="r" :filter="filter" />
+          <div v-if="detail.rounds.length === 0" class="muted" style="margin-top: 32px; text-align: center">
+            还没有轮次——在下方发出第一条消息。
+          </div>
         </div>
-        <div v-if="detail.consultation.sharedMaterial" class="small muted" style="margin: 4px 0">
-          Shared material: {{ detail.consultation.sharedMaterial.length }} chars
-        </div>
-        <RoundView v-for="r in detail.rounds" :key="r.round.id" :round="r" :filter="filter" />
-        <div v-if="detail.rounds.length === 0" class="muted pad">No rounds yet — send the first message below.</div>
       </div>
-      <div v-else class="pad muted">Loading…</div>
+      <div v-else class="pad muted">载入中…</div>
 
       <Composer
         v-if="detail"
