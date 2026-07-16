@@ -13,6 +13,8 @@ export interface RuntimeConfig {
   secretsFilePath?: string | null;
   logLevel?: LogLevel;
   seed?: boolean;
+  /** Override the logger (e.g. MCP passes a stderr/noop logger to keep stdout clean). */
+  logger?: Logger;
 }
 
 export interface Runtime {
@@ -38,7 +40,7 @@ export function createRuntime(config: RuntimeConfig): Runtime {
   const adapters = createAdapterRegistry();
   const secrets = new EnvFileSecretResolver(config.secretsFilePath ?? null);
   const clock = new SystemClock();
-  const logger = new ConsoleLogger(config.logLevel ?? 'info');
+  const logger = config.logger ?? new ConsoleLogger(config.logLevel ?? 'info');
   const events = new Emitter<DomainEvent>();
 
   const services = createServices({ repos, adapters, secrets, clock, logger, events });
