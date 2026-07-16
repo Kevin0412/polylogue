@@ -1,17 +1,21 @@
 import type { ChannelInstance, ExpertProfile, ExpertSet, ModelProfile } from '@polylogue/domain';
-import { emptyChannelCapabilities, unknownReadiness } from '@polylogue/domain';
+import { unknownReadiness } from '@polylogue/domain';
 import type { AppDeps } from '../deps.ts';
 import type { PromptTemplateService } from '../../prompts/prompt-service.ts';
 import type { SettingsService } from '../settings-service.ts';
 import { CHANNELS, EXPERTS, FAMILIES, MODELS, SETS } from './seed-data.ts';
+import { caps } from './seed-types.ts';
+import { matchesV1Routes } from './seed-upgrade.ts';
 
 const SEED_FLAG = 'seededVersion';
-const SEED_VERSION = 1;
+const SEED_VERSION = 2;
 
 /**
- * Seeds a usable default configuration on first run only (gated by a settings
- * flag, so user edits are never overwritten on restart). Prompt templates and
- * settings are seeded idempotently regardless.
+ * Seeds a usable default configuration. A fresh database gets the full catalog;
+ * a database seeded by an older version gets an additive upgrade — new rows are
+ * inserted, existing rows are left alone (so user edits survive), and the only
+ * rewrite is replacing route chains that still exactly match the old placeholder
+ * seeds. Prompt templates and settings are seeded idempotently regardless.
  */
 export class SeedService {
   constructor(
@@ -23,8 +27,15 @@ export class SeedService {
   seedIfNeeded(): boolean {
     this.prompts.seedDefaults();
     this.settings.getAll(); // materialize defaults lazily
-    if (this.deps.repos.settings.getRaw(SEED_FLAG)) return false;
+    const version = Number(this.deps.repos.settings.getRaw(SEED_FLAG) ?? 0);
+    if (version >= SEED_VERSION) return false;
+    if (version === 0) this.seedFresh();
+    else this.upgradeAdditively();
+    this.deps.repos.settings.setRaw(SEED_FLAG, SEED_VERSION);
+    return true;
+  }
 
+  private seedFresh(): void {
     const now = this.deps.clock.now();
     this.deps.repos.transaction(() => {
       for (const f of FAMILIES) this.deps.repos.families.save(f);
@@ -33,11 +44,45 @@ export class SeedService {
       for (const e of EXPERTS) this.deps.repos.experts.save(this.toExpert(e, now));
       for (const s of SETS) this.deps.repos.expertSets.save(this.toSet(s, now));
     });
-
     this.settings.updateCoordinator({ coordinatorModelId: 'mdl_deepseek_pro', coordinatorChannelId: 'chn_deepseek' });
     this.settings.updateGeneral({ defaultExpertSetId: 'set_fake_demo' });
-    this.deps.repos.settings.setRaw(SEED_FLAG, SEED_VERSION);
-    return true;
+  }
+
+  private upgradeAdditively(): void {
+    const now = this.deps.clock.now();
+    const repos = this.deps.repos;
+    repos.transaction(() => {
+      for (const f of FAMILIES) if (!repos.families.get(f.id)) repos.families.save(f);
+      for (const m of MODELS) if (!repos.models.get(m.id)) repos.models.save(this.toModel(m, now));
+      for (const c of CHANNELS) if (!repos.channels.get(c.id)) repos.channels.save(this.toChannel(c, now));
+
+      const insertedExperts = new Set<string>();
+      for (const e of EXPERTS) {
+        const stored = repos.experts.get(e.id);
+        if (!stored) {
+          repos.experts.save(this.toExpert(e, now));
+          insertedExperts.add(e.id);
+        } else if (matchesV1Routes(stored)) {
+          // Placeholder chain untouched since v1 — swap in the working v2 chain.
+          repos.experts.save({ ...stored, routes: this.toExpert(e, now).routes, updatedAt: now });
+        }
+      }
+
+      for (const s of SETS) {
+        const stored = repos.expertSets.get(s.id);
+        if (!stored) {
+          repos.expertSets.save(this.toSet(s, now));
+          continue;
+        }
+        // Only append experts newly created by this upgrade; never re-add ones
+        // the user may have deliberately removed from a builtin set.
+        if (!stored.builtin) continue;
+        const additions = s.expertIds.filter((id) => insertedExperts.has(id) && !stored.expertIds.includes(id));
+        if (additions.length > 0) {
+          repos.expertSets.save({ ...stored, expertIds: [...stored.expertIds, ...additions], updatedAt: now });
+        }
+      }
+    });
   }
 
   private toModel(m: (typeof MODELS)[number], now: string): ModelProfile {
@@ -72,7 +117,7 @@ export class SeedService {
       cliArgs: [],
       enabled: c.enabled,
       priority: c.priority,
-      capabilities: { ...emptyChannelCapabilities(), ...c.capabilities },
+      capabilities: { ...caps({}), ...c.capabilities },
       vendorMetadata: c.vendorMetadata ?? {},
       readiness: unknownReadiness(),
       createdAt: now,

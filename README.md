@@ -22,8 +22,12 @@ long material, many experts, and multiple rounds.
   links with a manual web-import fallback. Definite errors (missing key, quota,
   not-authenticated) auto-advance; *uncertain* errors (timeout, connection reset,
   partial output) never silently switch — you decide.
-- **Real adapters** — OpenAI-compatible (OpenAI/DeepSeek/OpenRouter/MiMo), Anthropic,
-  Gemini, Claude CLI, Codex CLI, plus fake + manual. Streaming, usage, cost badges.
+- **Real adapters, ~25 vendors pre-seeded** — OpenAI, Anthropic, Gemini, xAI/Grok,
+  Mistral, Cohere, Llama (Groq/Together/Fireworks), DeepSeek, Qwen, Kimi, GLM,
+  MiniMax, Doubao, ERNIE, Hunyuan, Spark, StepFun, Yi, Baichuan, MiMo, plus
+  OpenRouter/SiliconFlow aggregators, Claude CLI, Codex CLI, fake + manual.
+  Nearly all ride the OpenAI-compatible adapter; fill in a key and go.
+  Streaming, usage, cost badges.
 - **Long material and attachments** — shared text is stored once; text/image
   attachments retain stable IDs, capability mismatches are visible, and configurable
   branch windows use an opening anchor + recent messages + optional branch digest.
@@ -74,16 +78,50 @@ Keys are referenced by name; the real values come from **environment variables**
 ```json
 {
   "DEEPSEEK_API_KEY": "sk-…",
-  "MIMO_API_KEY": "tp-…",
-  "OPENAI_API_KEY": "sk-…",
-  "ANTHROPIC_API_KEY": "sk-ant-…",
-  "GEMINI_API_KEY": "AIza…",
-  "OPENROUTER_API_KEY": "sk-or-…"
+  "DASHSCOPE_API_KEY": "sk-…",
+  "OPENAI_API_KEY": "sk-…"
 }
 ```
 
-See `config/secrets.local.example.json`. A channel's **Secret** column in the config
-page shows *present/missing* without ever revealing the value.
+Fill in only the vendors you use — a channel without a key simply falls through to
+manual web import. See `config/secrets.local.example.json` for the full documented
+list. A channel's **Secret** column in the config page shows *present/missing*
+without ever revealing the value. Restart the backend after editing the file.
+
+Pre-seeded channels and their key names:
+
+| Vendor | Key name | Get a key at |
+|---|---|---|
+| OpenAI | `OPENAI_API_KEY` | platform.openai.com |
+| Anthropic | `ANTHROPIC_API_KEY` | console.anthropic.com |
+| Google Gemini | `GEMINI_API_KEY` | aistudio.google.com |
+| xAI (Grok) | `XAI_API_KEY` | console.x.ai |
+| Mistral | `MISTRAL_API_KEY` | console.mistral.ai |
+| Cohere | `COHERE_API_KEY` | dashboard.cohere.com |
+| DeepSeek | `DEEPSEEK_API_KEY` | platform.deepseek.com |
+| Qwen (DashScope) | `DASHSCOPE_API_KEY` | bailian.console.aliyun.com |
+| Kimi (Moonshot) | `MOONSHOT_API_KEY` | platform.moonshot.cn |
+| GLM (Zhipu) | `ZHIPU_API_KEY` | open.bigmodel.cn |
+| MiniMax | `MINIMAX_API_KEY` | platform.minimaxi.com |
+| Doubao (Volcengine Ark) | `ARK_API_KEY` | console.volcengine.com/ark |
+| ERNIE (Baidu Qianfan) | `QIANFAN_API_KEY` | console.bce.baidu.com/qianfan |
+| Hunyuan (Tencent) | `HUNYUAN_API_KEY` | console.cloud.tencent.com/hunyuan |
+| Spark (iFlytek) | `SPARK_API_KEY` | console.xfyun.cn |
+| StepFun | `STEPFUN_API_KEY` | platform.stepfun.com |
+| Yi (01.AI) | `YI_API_KEY` | platform.lingyiwanwu.com |
+| Baichuan | `BAICHUAN_API_KEY` | platform.baichuan-ai.com |
+| MiMo (Xiaomi) | `MIMO_API_KEY` | — |
+| OpenRouter | `OPENROUTER_API_KEY` | openrouter.ai |
+| Groq | `GROQ_API_KEY` | console.groq.com |
+| Together AI | `TOGETHER_API_KEY` | api.together.ai |
+| Fireworks AI | `FIREWORKS_API_KEY` | fireworks.ai |
+| SiliconFlow | `SILICONFLOW_API_KEY` | cloud.siliconflow.cn |
+
+Seeded model ids, context limits, and prices are **editable defaults** captured
+around mid-2026 — check them against the vendor's docs, and clone/edit models in
+the Config page as vendors ship new ones. Databases created by an older version
+gain the new vendors automatically on the next start; your own edits are never
+overwritten.
 The `secretRef` field accepts only a key name such as `OPENAI_API_KEY` or
 `env:OPENAI_API_KEY`; plaintext credentials are rejected by config writes/imports.
 
