@@ -68,6 +68,15 @@ async function toggleExpert(expertId: string, enabled: boolean): Promise<void> {
     error.value = err instanceof Error ? err.message : String(err);
   }
 }
+
+async function deleteSet(setId: string): Promise<void> {
+  try {
+    await api.deleteExpertSet(setId);
+    await config.load();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  }
+}
 </script>
 
 <template>
@@ -118,6 +127,32 @@ async function toggleExpert(expertId: string, enabled: boolean): Promise<void> {
             @click="toggleExpert(em.expert.id, !em.expert.enabled)"
           >{{ em.expert.label }}</span>
         </div>
+      </div>
+    </div>
+
+    <!-- Expert sets -->
+    <div v-if="config.bundle" style="margin-top: 20px">
+      <div class="spread" style="margin-bottom: 8px">
+        <strong style="font-size: 15px">模型组合</strong>
+      </div>
+      <p class="small muted" style="margin-bottom: 10px">在首页选模型时可一键套用组合。内置组合不可删除。</p>
+      <div class="row">
+        <span
+          v-for="set in config.bundle.expertSets"
+          :key="set.id"
+          class="chip"
+          :class="{ on: !set.builtin }"
+          :title="set.builtin ? '内置组合' : '自定义组合'"
+        >
+          {{ set.label }} · {{ set.expertIds.length }}
+          <button
+            v-if="!set.builtin"
+            class="ghost small"
+            style="margin-left: 2px; padding: 0 3px"
+            @click="deleteSet(set.id)"
+          >×</button>
+        </span>
+        <span v-if="!config.bundle.expertSets.some((s) => !s.builtin)" class="small muted">暂无自定义组合。在首页「选择模型」中选好后可存为组合。</span>
       </div>
     </div>
 

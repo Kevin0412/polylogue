@@ -120,7 +120,8 @@ export const DOMESTIC_EXPERTS: ExpertSpec[] = [
   { id: 'exp_step', label: 'Step', familyId: 'fam_step', description: 'StepFun Step 3 via the official API.', tags: ['domestic'], routes: [{ channelId: 'chn_stepfun', modelId: 'mdl_step3' }, manualRoute('mdl_step3')] },
   { id: 'exp_yi', label: 'Yi', familyId: 'fam_yi', description: '01.AI Yi Lightning via the official API.', tags: ['domestic', 'low-cost'], routes: [{ channelId: 'chn_yi', modelId: 'mdl_yi_lightning' }, manualRoute('mdl_yi_lightning')] },
   { id: 'exp_baichuan', label: 'Baichuan', familyId: 'fam_baichuan', description: 'Baichuan4 Turbo via the official API.', tags: ['domestic'], routes: [{ channelId: 'chn_baichuan', modelId: 'mdl_baichuan4_turbo' }, manualRoute('mdl_baichuan4_turbo')] },
-  { id: 'exp_mimo', label: 'MiMo', familyId: 'fam_mimo', description: 'Xiaomi MiMo v2.5 via API.', tags: ['domestic'], routes: [{ channelId: 'chn_mimo', modelId: 'mdl_mimo' }, manualRoute('mdl_mimo')] },
+  { id: 'exp_mimo', label: 'MiMo v2.5', familyId: 'fam_mimo', description: 'Xiaomi MiMo v2.5 — supports images.', tags: ['domestic'], routes: [{ channelId: 'chn_mimo', modelId: 'mdl_mimo' }, manualRoute('mdl_mimo')] },
+  { id: 'exp_mimo_pro', label: 'MiMo v2.5 Pro', familyId: 'fam_mimo', description: 'Xiaomi MiMo v2.5 Pro — text only.', tags: ['domestic'], routes: [{ channelId: 'chn_mimo', modelId: 'mdl_mimo_pro' }, manualRoute('mdl_mimo_pro')] },
 
   // ── SiliconFlow-hosted experts ──
   // Qwen series

@@ -8,7 +8,7 @@ import { caps } from './seed-types.ts';
 import { matchesV1Routes } from './seed-upgrade.ts';
 
 const SEED_FLAG = 'seededVersion';
-const SEED_VERSION = 9;
+const SEED_VERSION = 10;
 
 /**
  * Seeds a usable default configuration. A fresh database gets the full catalog;
