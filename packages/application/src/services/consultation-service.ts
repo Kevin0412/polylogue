@@ -136,12 +136,13 @@ export class ConsultationService {
         body: JSON.stringify({
           model: model.providerModelId,
           messages: [
-            { role: 'system', content: '为对话生成标题。以JSON格式输出。\n\nEXAMPLE INPUT:\n用户：Python和Rust有什么区别\n模型：Python是动态语言，Rust是系统级语言\n\nEXAMPLE JSON OUTPUT:\n{"title":"Python vs Rust 对比"}' },
+            { role: 'system', content: 'Generate a title for the conversation and output in JSON format.\n\nEXAMPLE INPUT:\nUser: What is the difference between Python and Rust?\nAssistant: Python is a dynamic language while Rust is a systems language.\n\nEXAMPLE JSON OUTPUT:\n{"title":"Python vs Rust"}' },
             { role: 'user', content: topic.slice(0, 500) },
           ],
-          max_tokens: 80,
+          max_tokens: 512,
           temperature: 0,
           response_format: { type: 'json_object' },
+          stream: false,
         }),
         signal: controller.signal,
       });
@@ -151,8 +152,9 @@ export class ConsultationService {
         this.deps.logger.warn('generateTitle api error', { status: res.status, body: text.slice(0, 200) });
         return { title: consultation.title };
       }
-      const data = await res.json() as { choices?: Array<{ message?: { content?: string } }> };
-      const raw = (data?.choices?.[0]?.message?.content || '').trim();
+      const data = await res.json() as { choices?: Array<{ message?: { content?: string; reasoning_content?: string } }> };
+      const msg = data?.choices?.[0]?.message;
+      const raw = (msg?.content || msg?.reasoning_content || '').trim();
       // JSON mode contract: parse {"title":"..."}. DeepSeek has a known bug where
       // content is sometimes empty with json_object — retry once without json_mode.
       let generated = '';
