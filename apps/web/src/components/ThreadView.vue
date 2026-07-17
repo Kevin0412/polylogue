@@ -174,13 +174,15 @@ const pendingText = computed(() => {
 
   <!-- One model's independent thread -->
   <template v-else>
-    <!-- Attachments -->
-    <div v-if="props.detail.attachments.length" class="row small" style="padding:4px 0 8px;flex-wrap:wrap;gap:4px">
-      <span class="muted">附件</span>
-      <span v-for="a in props.detail.attachments" :key="a.id" class="chip" style="font-size:11px">{{ a.kind === 'image' ? '▧' : '▤' }} {{ a.name }}</span>
-    </div>
-    <template v-for="message in branch?.messages ?? []" :key="message.id">
-      <div v-if="message.role === 'user'" class="msg-user">{{ message.content }}</div>
+    <template v-for="(message, idx) in branch?.messages ?? []" :key="message.id">
+      <div v-if="message.role === 'user'" class="msg-user">
+        {{ message.content }}
+        <div v-if="idx === 0 && props.detail.attachments.length" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">
+          <span v-for="a in props.detail.attachments" :key="a.id" class="chip" style="font-size:11px;background:var(--surface-2)">
+            {{ a.kind === 'image' ? '▧' : '▤' }} {{ a.name }}
+          </span>
+        </div>
+      </div>
       <div v-else-if="isAnswer(message)" class="msg-assistant">
         <details v-if="reasoningOf(message)" class="cot">
           <summary class="small muted" style="cursor: pointer">思考过程</summary>

@@ -89,8 +89,10 @@ async function send(): Promise<void> {
   error.value = '';
   try {
     const firstLine = question.value.trim().split('\n')[0] ?? '';
+    const attachNames = attachments.value.map((a) => a.name.replace(/\.[^.]+$/, '')).join('、');
     const title = advanced.title.trim()
       || (firstLine.length > 32 ? `${firstLine.slice(0, 32)}…` : firstLine)
+      || (attachNames.length > 32 ? `${attachNames.slice(0, 32)}…` : attachNames)
       || (attachments.value.length > 0 ? `${attachments.value.length} 个附件` : '未命名对话');
     const created = await api.createConsultation({
       title,
