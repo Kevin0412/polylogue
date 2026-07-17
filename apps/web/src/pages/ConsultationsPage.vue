@@ -89,12 +89,9 @@ async function send(): Promise<void> {
   error.value = '';
   try {
     const firstLine = question.value.trim().split('\n')[0] ?? '';
-    const modelNames = selectedLabels.value.slice(0, 3);
-    const modelPrefix = modelNames.length > 0 ? `${modelNames.join(' · ')} — ` : '';
-    const topic = firstLine.length > 24 ? `${firstLine.slice(0, 24)}…` : firstLine;
     const title = advanced.title.trim()
-      || (topic ? `${modelPrefix}${topic}` : '')
-      || (attachments.value.length > 0 ? `${modelPrefix}${attachments.value.length} 个附件` : `${modelPrefix}未命名对话`);
+      || (firstLine.length > 32 ? `${firstLine.slice(0, 32)}…` : firstLine)
+      || (attachments.value.length > 0 ? `${attachments.value.length} 个附件` : '未命名对话');
     const created = await api.createConsultation({
       title,
       interactionMode: advanced.mode,
