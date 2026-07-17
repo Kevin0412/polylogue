@@ -128,30 +128,36 @@ export class ConsultationService {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
-      const res = await fetch(`${channel.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+      const url = `${channel.baseUrl.replace(/\/$/, '')}/chat/completions`;
+      this.deps.logger.info('generateTitle calling', { url: url.replace(/\/\/.*@/, '//***@'), model: model.providerModelId.slice(0, 30), topicLen: topic.length });
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
         body: JSON.stringify({
           model: model.providerModelId,
           messages: [
-            { role: 'system', content: '你是一个标题生成器。根据用户问题生成一个简洁的对话标题（8-15个字），直接提取问题中的关键实体和动作，不要泛泛而谈。只输出标题本身。' },
-            { role: 'user', content: topic.slice(0, 800) },
+            { role: 'user', content: `为以下对话起一个简洁标题，不超过15个字。只输出标题本身，不要解释，不要标点。\n\n对话内容：\n${topic.slice(0, 500)}` },
           ],
-          max_tokens: 30,
-          temperature: 0.3,
+          max_tokens: 50,
+          temperature: 0.1,
         }),
         signal: controller.signal,
       });
       clearTimeout(timer);
-      if (!res.ok) return { title: consultation.title };
-      const data = await res.json() as { choices?: Array<{ message?: { content?: string } }> };
-      const generated = data?.choices?.[0]?.message?.content?.trim();
-      if (generated) {
-        const short = generated.slice(0, 32);
-        return this.update(consultationId, { title: short });
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        this.deps.logger.warn('generateTitle api error', { status: res.status, body: text.slice(0, 200) });
+        return { title: consultation.title };
       }
-    } catch {
-      // Best effort.
+      const data = await res.json() as { choices?: Array<{ message?: { content?: string } }> };
+      const raw = (data?.choices?.[0]?.message?.content || '').trim();
+      const generated = raw.split('\n')[0]?.replace(/[。，！？,\.!\?：:（）\(\)「」『』"']/g, '').trim() || '';
+      this.deps.logger.info('generateTitle response', { status: res.status, raw: raw.slice(0, 60), generated });
+      if (generated) {
+        return this.update(consultationId, { title: generated.slice(0, 32) });
+      }
+    } catch (err) {
+      this.deps.logger.warn('generateTitle failed', { error: String(err) });
     }
     return { title: consultation.title };
   }
