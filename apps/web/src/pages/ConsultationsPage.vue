@@ -90,7 +90,9 @@ async function send(): Promise<void> {
   error.value = '';
   try {
     const firstLine = question.value.trim().split('\n')[0] ?? '';
-    const title = advanced.title.trim() || (firstLine.length > 24 ? `${firstLine.slice(0, 24)}…` : firstLine);
+    const title = advanced.title.trim()
+      || (firstLine.length > 24 ? `${firstLine.slice(0, 24)}…` : firstLine)
+      || (attachments.value.length > 0 ? `${attachments.value.length} 个附件` : '未命名对话');
     const created = await api.createConsultation({
       title,
       interactionMode: advanced.mode,

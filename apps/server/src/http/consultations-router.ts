@@ -7,7 +7,7 @@ import { asyncHandler, param } from './errors.ts';
 const strategy = z.enum(['verbatim_broadcast', 'wrapped_broadcast', 'specialized', 'single', 'no_call']);
 
 const createInput = z.object({
-  title: z.string().min(1),
+  title: z.string(),
   interactionMode: z.enum(['manual', 'agent']).default('manual'),
   originPrompt: z.string().optional(),
   sharedMaterial: z.string().optional(),
