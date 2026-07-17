@@ -8,7 +8,7 @@ import { caps } from './seed-types.ts';
 import { matchesV1Routes } from './seed-upgrade.ts';
 
 const SEED_FLAG = 'seededVersion';
-const SEED_VERSION = 5;
+const SEED_VERSION = 6;
 
 /**
  * Seeds a usable default configuration. A fresh database gets the full catalog;
@@ -62,6 +62,14 @@ export class SeedService {
       const fakeBehavior = fake?.vendorMetadata['fake'] as { mode?: string } | undefined;
       if (fake && fakeBehavior && fakeBehavior.mode === 'echo' && Object.keys(fakeBehavior).length === 1) {
         repos.channels.save({ ...fake, vendorMetadata: { ...fake.vendorMetadata, fake: { mode: 'demo' } }, updatedAt: now });
+      }
+
+      // v5: enable images capability on channels that support it but were seeded without.
+      for (const chId of ['chn_deepseek', 'chn_siliconflow']) {
+        const ch = repos.channels.get(chId);
+        if (ch && !ch.capabilities.images) {
+          repos.channels.save({ ...ch, capabilities: { ...ch.capabilities, images: true }, updatedAt: now });
+        }
       }
 
       const insertedExperts = new Set<string>();

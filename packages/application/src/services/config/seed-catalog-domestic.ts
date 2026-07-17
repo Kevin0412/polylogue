@@ -25,7 +25,7 @@ export const DOMESTIC_FAMILIES: FamilySpec[] = [
 ];
 
 export const DOMESTIC_CHANNELS: ChannelSpec[] = [
-  { id: 'chn_deepseek', label: 'DeepSeek API', adapterType: 'openai_compatible', baseUrl: 'https://api.deepseek.com', secretRef: 'DEEPSEEK_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps({ reasoning: true }) },
+  { id: 'chn_deepseek', label: 'DeepSeek API', adapterType: 'openai_compatible', baseUrl: 'https://api.deepseek.com', secretRef: 'DEEPSEEK_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps({ images: true, reasoning: true }) },
   { id: 'chn_qwen', label: 'DashScope API (Qwen)', adapterType: 'openai_compatible', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', secretRef: 'DASHSCOPE_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps({ images: true, reasoning: true }) },
   { id: 'chn_kimi', label: 'Moonshot API (Kimi)', adapterType: 'openai_compatible', baseUrl: 'https://api.moonshot.cn/v1', secretRef: 'MOONSHOT_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps({ reasoning: true }) },
   { id: 'chn_glm', label: 'Zhipu BigModel API (GLM)', adapterType: 'openai_compatible', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', secretRef: 'ZHIPU_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps({ reasoning: true }) },
@@ -38,7 +38,7 @@ export const DOMESTIC_CHANNELS: ChannelSpec[] = [
   { id: 'chn_yi', label: '01.AI API (Yi)', adapterType: 'openai_compatible', baseUrl: 'https://api.lingyiwanwu.com/v1', secretRef: 'YI_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps({ toolCalling: false }) },
   { id: 'chn_baichuan', label: 'Baichuan API', adapterType: 'openai_compatible', baseUrl: 'https://api.baichuan-ai.com/v1', secretRef: 'BAICHUAN_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps() },
   { id: 'chn_mimo', label: 'MiMo API (Xiaomi)', adapterType: 'openai_compatible', baseUrl: 'https://token-plan-cn.xiaomimimo.com/v1', secretRef: 'MIMO_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps({ toolCalling: false }) },
-  { id: 'chn_siliconflow', label: 'SiliconFlow (aggregator)', adapterType: 'openai_compatible', baseUrl: 'https://api.siliconflow.cn/v1', secretRef: 'SILICONFLOW_API_KEY', cliBinary: null, enabled: true, priority: 5, capabilities: httpCaps({ reasoning: true }), vendorMetadata: { note: 'Open-weight models, org/model ids such as deepseek-ai/DeepSeek-V3 — clone a model with the SiliconFlow id to route here.' } },
+  { id: 'chn_siliconflow', label: 'SiliconFlow (aggregator)', adapterType: 'openai_compatible', baseUrl: 'https://api.siliconflow.cn/v1', secretRef: 'SILICONFLOW_API_KEY', cliBinary: null, enabled: true, priority: 5, capabilities: httpCaps({ images: true, reasoning: true }), vendorMetadata: { note: 'Open-weight models, org/model ids such as deepseek-ai/DeepSeek-V3 — clone a model with the SiliconFlow id to route here.' } },
 ];
 
 export const DOMESTIC_MODELS: ModelSpec[] = [
@@ -99,6 +99,11 @@ export const DOMESTIC_MODELS: ModelSpec[] = [
   { id: 'mdl_sf_ling_flash', label: 'Ling Flash 2.0 (SF)', familyId: 'fam_yi', providerModelId: 'inclusionAI/Ling-flash-2.0', capabilities: [...TEXT], contextLimit: 32768, outputLimit: 8192, costTier: 'low', inputPricePerMToken: 0.07, outputPricePerMToken: 0.28 },
   { id: 'mdl_sf_longcat', label: 'LongCat 2.0 (SF)', familyId: 'fam_yi', providerModelId: 'meituan-longcat/LongCat-2.0', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
   { id: 'mdl_sf_nex_n2', label: 'Nex N2 Pro (SF)', familyId: 'fam_yi', providerModelId: 'nex-agi/Nex-N2-Pro', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low' },
+
+  // ── SiliconFlow vision models ──
+  { id: 'mdl_sf_qwen3_vl_32b', label: 'Qwen3-VL 32B Thinking (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3-VL-32B-Thinking', capabilities: [...TEXT, 'images', 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.28, outputPricePerMToken: 1.10 },
+  { id: 'mdl_sf_qwen3_vl_32b_instruct', label: 'Qwen3-VL 32B (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3-VL-32B-Instruct', capabilities: [...TEXT, 'images'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
+  { id: 'mdl_sf_glm45v', label: 'GLM-4.5V (SF)', familyId: 'fam_glm', providerModelId: 'zai-org/GLM-4.5V', capabilities: [...TEXT, 'images', 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.28, outputPricePerMToken: 1.10 },
 ];
 
 export const DOMESTIC_EXPERTS: ExpertSpec[] = [
@@ -148,4 +153,8 @@ export const DOMESTIC_EXPERTS: ExpertSpec[] = [
   { id: 'exp_sf_ling_flash', label: 'Ling Flash 2.0 (SF)', familyId: 'fam_yi', description: 'InclusionAI Ling Flash 2.0 — fast & cheap, via SiliconFlow.', tags: ['domestic', 'siliconflow', 'low-cost'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_ling_flash' }, manualRoute('mdl_sf_ling_flash')] },
   { id: 'exp_sf_longcat', label: 'LongCat 2.0 (SF)', familyId: 'fam_yi', description: 'Meituan LongCat 2.0 via SiliconFlow.', tags: ['domestic', 'siliconflow'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_longcat' }, manualRoute('mdl_sf_longcat')] },
   { id: 'exp_sf_nex_n2', label: 'Nex N2 Pro (SF)', familyId: 'fam_yi', description: 'Nex AGI N2 Pro via SiliconFlow.', tags: ['domestic', 'siliconflow'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_nex_n2' }, manualRoute('mdl_sf_nex_n2')] },
+
+  // SF vision experts
+  { id: 'exp_sf_qwen3_vl_32b', label: 'Qwen3-VL 32B (SF)', familyId: 'fam_qwen', description: 'Qwen3-VL-32B-Thinking — vision + reasoning, via SiliconFlow.', tags: ['domestic', 'siliconflow', 'vision', 'reasoning'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_qwen3_vl_32b' }, manualRoute('mdl_sf_qwen3_vl_32b')] },
+  { id: 'exp_sf_glm45v', label: 'GLM-4.5V (SF)', familyId: 'fam_glm', description: 'GLM-4.5V — vision model, via SiliconFlow.', tags: ['domestic', 'siliconflow', 'vision'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_glm45v' }, manualRoute('mdl_sf_glm45v')] },
 ];
