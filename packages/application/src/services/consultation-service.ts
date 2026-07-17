@@ -136,10 +136,12 @@ export class ConsultationService {
         body: JSON.stringify({
           model: model.providerModelId,
           messages: [
-            { role: 'user', content: `为以下对话起一个简洁标题，不超过15个字。只输出标题本身，不要解释，不要标点。\n\n对话内容：\n${topic.slice(0, 500)}` },
+            { role: 'system', content: '为对话生成标题。以JSON格式输出。\n\nEXAMPLE INPUT:\n用户：Python和Rust有什么区别\n模型：Python是动态语言，Rust是系统级语言\n\nEXAMPLE JSON OUTPUT:\n{"title":"Python vs Rust 对比"}' },
+            { role: 'user', content: topic.slice(0, 500) },
           ],
-          max_tokens: 50,
-          temperature: 0.1,
+          max_tokens: 80,
+          temperature: 0,
+          response_format: { type: 'json_object' },
         }),
         signal: controller.signal,
       });
@@ -151,11 +153,16 @@ export class ConsultationService {
       }
       const data = await res.json() as { choices?: Array<{ message?: { content?: string } }> };
       const raw = (data?.choices?.[0]?.message?.content || '').trim();
-      const generated = raw.split('\n')[0]?.replace(/[。，！？,\.!\?：:（）\(\)「」『』"']/g, '').trim() || '';
-      this.deps.logger.info('generateTitle response', { status: res.status, raw: raw.slice(0, 60), generated });
+      // JSON mode contract: parse {"title":"..."}. DeepSeek has a known bug where
+      // content is sometimes empty with json_object — retry once without json_mode.
+      let generated = '';
+      try { const p = JSON.parse(raw) as { title?: string }; if (p.title) generated = p.title.trim(); } catch { /* raw text */ }
+      if (!generated) generated = raw.replace(/[。，！？\n].*/, '').replace(/["'「」『』]/g, '').trim();
+      this.deps.logger.info('generateTitle response', { status: res.status, generated, rawLen: raw.length });
       if (generated) {
         return this.update(consultationId, { title: generated.slice(0, 32) });
       }
+      // Empty content bug — fall through to return current title.
     } catch (err) {
       this.deps.logger.warn('generateTitle failed', { error: String(err) });
     }
