@@ -64,6 +64,40 @@ export const DOMESTIC_MODELS: ModelSpec[] = [
   { id: 'mdl_baichuan4_turbo', label: 'Baichuan4 Turbo', familyId: 'fam_baichuan', providerModelId: 'Baichuan4-Turbo', capabilities: [...TEXT, 'tool_calling'], contextLimit: 32000, outputLimit: 8000, costTier: 'low' },
   { id: 'mdl_mimo_pro', label: 'MiMo v2.5 Pro', familyId: 'fam_mimo', providerModelId: 'mimo-v2.5-pro', capabilities: [...TEXT], contextLimit: 128000, outputLimit: 16000, costTier: 'low' },
   { id: 'mdl_mimo', label: 'MiMo v2.5', familyId: 'fam_mimo', providerModelId: 'mimo-v2.5', capabilities: [...TEXT], contextLimit: 128000, outputLimit: 16000, costTier: 'low' },
+
+  // ── SiliconFlow-hosted models (channel chn_siliconflow) ──
+  // Qwen series
+  { id: 'mdl_sf_qwen36_27b', label: 'Qwen3.6 27B (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.6-27B', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
+  { id: 'mdl_sf_qwen36_35b', label: 'Qwen3.6 35B MoE (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.6-35B-A3B', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
+  { id: 'mdl_sf_qwen35_397b', label: 'Qwen3.5 397B MoE (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.5-397B-A17B', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'standard', inputPricePerMToken: 0.55, outputPricePerMToken: 2.19 },
+  { id: 'mdl_sf_qwen35_122b', label: 'Qwen3.5 122B MoE (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.5-122B-A10B', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.28, outputPricePerMToken: 1.10 },
+  { id: 'mdl_sf_qwen35_35b', label: 'Qwen3.5 35B MoE (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.5-35B-A3B', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
+  { id: 'mdl_sf_qwen35_9b', label: 'Qwen3.5 9B (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.5-9B', capabilities: [...TEXT], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.07, outputPricePerMToken: 0.28 },
+  { id: 'mdl_sf_qwen3_coder', label: 'Qwen3 Coder 30B (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3-Coder-30B-A3B-Instruct', capabilities: [...TEXT, 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
+
+  // GLM series
+  { id: 'mdl_sf_glm52', label: 'GLM-5.2 (SF)', familyId: 'fam_glm', providerModelId: 'zai-org/GLM-5.2', capabilities: [...TEXT, 'reasoning', 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.28, outputPricePerMToken: 1.10 },
+  { id: 'mdl_sf_glm45_air', label: 'GLM-4.5 Air (SF)', familyId: 'fam_glm', providerModelId: 'zai-org/GLM-4.5-Air', capabilities: [...TEXT, 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.07, outputPricePerMToken: 0.28 },
+
+  // Kimi / Moonshot
+  { id: 'mdl_sf_kimi_k27_code', label: 'Kimi K2.7 Code (SF)', familyId: 'fam_kimi', providerModelId: 'moonshotai/Kimi-K2.7-Code', capabilities: [...TEXT, 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'standard', inputPricePerMToken: 0.55, outputPricePerMToken: 2.19 },
+
+  // MiniMax
+  { id: 'mdl_sf_minimax_m25', label: 'MiniMax M2.5 (SF)', familyId: 'fam_minimax', providerModelId: 'MiniMaxAI/MiniMax-M2.5', capabilities: [...TEXT, 'reasoning', 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.28, outputPricePerMToken: 1.10 },
+
+  // StepFun
+  { id: 'mdl_sf_step35_flash', label: 'Step 3.5 Flash (SF)', familyId: 'fam_step', providerModelId: 'stepfun-ai/Step-3.5-Flash', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
+
+  // ByteDance
+  { id: 'mdl_sf_seed_oss', label: 'Seed OSS 36B (SF)', familyId: 'fam_doubao', providerModelId: 'ByteDance-Seed/Seed-OSS-36B-Instruct', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
+
+  // Tencent
+  { id: 'mdl_sf_hunyuan_a13b', label: 'Hunyuan A13B (SF)', familyId: 'fam_hunyuan', providerModelId: 'tencent/Hunyuan-A13B-Instruct', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
+
+  // Indie / other notable models
+  { id: 'mdl_sf_ling_flash', label: 'Ling Flash 2.0 (SF)', familyId: 'fam_yi', providerModelId: 'inclusionAI/Ling-flash-2.0', capabilities: [...TEXT], contextLimit: 32768, outputLimit: 8192, costTier: 'low', inputPricePerMToken: 0.07, outputPricePerMToken: 0.28 },
+  { id: 'mdl_sf_longcat', label: 'LongCat 2.0 (SF)', familyId: 'fam_yi', providerModelId: 'meituan-longcat/LongCat-2.0', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
+  { id: 'mdl_sf_nex_n2', label: 'Nex N2 Pro (SF)', familyId: 'fam_yi', providerModelId: 'nex-agi/Nex-N2-Pro', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low' },
 ];
 
 export const DOMESTIC_EXPERTS: ExpertSpec[] = [
@@ -81,4 +115,35 @@ export const DOMESTIC_EXPERTS: ExpertSpec[] = [
   { id: 'exp_yi', label: 'Yi', familyId: 'fam_yi', description: '01.AI Yi Lightning via the official API.', tags: ['domestic', 'low-cost'], routes: [{ channelId: 'chn_yi', modelId: 'mdl_yi_lightning' }, manualRoute('mdl_yi_lightning')] },
   { id: 'exp_baichuan', label: 'Baichuan', familyId: 'fam_baichuan', description: 'Baichuan4 Turbo via the official API.', tags: ['domestic'], routes: [{ channelId: 'chn_baichuan', modelId: 'mdl_baichuan4_turbo' }, manualRoute('mdl_baichuan4_turbo')] },
   { id: 'exp_mimo', label: 'MiMo', familyId: 'fam_mimo', description: 'Xiaomi MiMo v2.5 Pro via API.', tags: ['domestic'], routes: [{ channelId: 'chn_mimo', modelId: 'mdl_mimo_pro' }, manualRoute('mdl_mimo_pro')] },
+
+  // ── SiliconFlow-hosted experts ──
+  // Qwen series
+  { id: 'exp_sf_qwen36_27b', label: 'Qwen3.6 27B (SF)', familyId: 'fam_qwen', description: 'Qwen3.6 27B dense via SiliconFlow.', tags: ['domestic', 'siliconflow', 'qwen'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_qwen36_27b' }, manualRoute('mdl_sf_qwen36_27b')] },
+  { id: 'exp_sf_qwen35_397b', label: 'Qwen3.5 397B MoE (SF)', familyId: 'fam_qwen', description: 'Qwen3.5 397B-A17B — largest open-weight MoE, via SiliconFlow.', tags: ['domestic', 'siliconflow', 'qwen', 'frontier'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_qwen35_397b' }, manualRoute('mdl_sf_qwen35_397b')] },
+  { id: 'exp_sf_qwen35_122b', label: 'Qwen3.5 122B MoE (SF)', familyId: 'fam_qwen', description: 'Qwen3.5 122B-A10B MoE via SiliconFlow.', tags: ['domestic', 'siliconflow', 'qwen'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_qwen35_122b' }, manualRoute('mdl_sf_qwen35_122b')] },
+  { id: 'exp_sf_qwen3_coder', label: 'Qwen3 Coder 30B (SF)', familyId: 'fam_qwen', description: 'Qwen3-Coder-30B-A3B — code generation specialist, via SiliconFlow.', tags: ['domestic', 'siliconflow', 'qwen', 'coding'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_qwen3_coder' }, manualRoute('mdl_sf_qwen3_coder')] },
+
+  // GLM series
+  { id: 'exp_sf_glm52', label: 'GLM-5.2 (SF)', familyId: 'fam_glm', description: 'Zhipu GLM-5.2 via SiliconFlow.', tags: ['domestic', 'siliconflow', 'glm', 'reasoning'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_glm52' }, manualRoute('mdl_sf_glm52')] },
+  { id: 'exp_sf_glm45_air', label: 'GLM-4.5 Air (SF)', familyId: 'fam_glm', description: 'Zhipu GLM-4.5 Air — lightweight, via SiliconFlow.', tags: ['domestic', 'siliconflow', 'glm', 'low-cost'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_glm45_air' }, manualRoute('mdl_sf_glm45_air')] },
+
+  // Kimi
+  { id: 'exp_sf_kimi_k27_code', label: 'Kimi K2.7 Code (SF)', familyId: 'fam_kimi', description: 'Moonshot Kimi K2.7 Code via SiliconFlow.', tags: ['domestic', 'siliconflow', 'kimi', 'coding'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_kimi_k27_code' }, manualRoute('mdl_sf_kimi_k27_code')] },
+
+  // MiniMax
+  { id: 'exp_sf_minimax_m25', label: 'MiniMax M2.5 (SF)', familyId: 'fam_minimax', description: 'MiniMax M2.5 via SiliconFlow.', tags: ['domestic', 'siliconflow', 'minimax'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_minimax_m25' }, manualRoute('mdl_sf_minimax_m25')] },
+
+  // StepFun
+  { id: 'exp_sf_step35_flash', label: 'Step 3.5 Flash (SF)', familyId: 'fam_step', description: 'StepFun Step 3.5 Flash via SiliconFlow.', tags: ['domestic', 'siliconflow', 'stepfun'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_step35_flash' }, manualRoute('mdl_sf_step35_flash')] },
+
+  // ByteDance
+  { id: 'exp_sf_seed_oss', label: 'Seed OSS 36B (SF)', familyId: 'fam_doubao', description: 'ByteDance Seed-OSS-36B open model via SiliconFlow.', tags: ['domestic', 'siliconflow', 'doubao'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_seed_oss' }, manualRoute('mdl_sf_seed_oss')] },
+
+  // Tencent
+  { id: 'exp_sf_hunyuan_a13b', label: 'Hunyuan A13B (SF)', familyId: 'fam_hunyuan', description: 'Tencent Hunyuan A13B via SiliconFlow.', tags: ['domestic', 'siliconflow', 'hunyuan'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_hunyuan_a13b' }, manualRoute('mdl_sf_hunyuan_a13b')] },
+
+  // Indie
+  { id: 'exp_sf_ling_flash', label: 'Ling Flash 2.0 (SF)', familyId: 'fam_yi', description: 'InclusionAI Ling Flash 2.0 — fast & cheap, via SiliconFlow.', tags: ['domestic', 'siliconflow', 'low-cost'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_ling_flash' }, manualRoute('mdl_sf_ling_flash')] },
+  { id: 'exp_sf_longcat', label: 'LongCat 2.0 (SF)', familyId: 'fam_yi', description: 'Meituan LongCat 2.0 via SiliconFlow.', tags: ['domestic', 'siliconflow'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_longcat' }, manualRoute('mdl_sf_longcat')] },
+  { id: 'exp_sf_nex_n2', label: 'Nex N2 Pro (SF)', familyId: 'fam_yi', description: 'Nex AGI N2 Pro via SiliconFlow.', tags: ['domestic', 'siliconflow'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_nex_n2' }, manualRoute('mdl_sf_nex_n2')] },
 ];
