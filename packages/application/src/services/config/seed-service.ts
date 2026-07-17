@@ -8,7 +8,7 @@ import { caps } from './seed-types.ts';
 import { matchesV1Routes } from './seed-upgrade.ts';
 
 const SEED_FLAG = 'seededVersion';
-const SEED_VERSION = 6;
+const SEED_VERSION = 7;
 
 /**
  * Seeds a usable default configuration. A fresh database gets the full catalog;
@@ -71,7 +71,7 @@ export class SeedService {
           repos.channels.save({ ...ch, capabilities: { ...ch.capabilities, images: true }, updatedAt: now });
         }
       }
-      const imageModels = ['mdl_mimo_pro', 'mdl_mimo',
+      const imageModels = ['mdl_mimo',
         'mdl_sf_qwen36_27b', 'mdl_sf_qwen36_35b', 'mdl_sf_qwen35_397b', 'mdl_sf_qwen35_122b', 'mdl_sf_qwen35_35b', 'mdl_sf_qwen35_9b',
         'mdl_sf_kimi_k26'];
       for (const modelId of imageModels) {

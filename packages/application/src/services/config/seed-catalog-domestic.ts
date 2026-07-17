@@ -62,7 +62,7 @@ export const DOMESTIC_MODELS: ModelSpec[] = [
   { id: 'mdl_step3', label: 'Step 3', familyId: 'fam_step', providerModelId: 'step-3', capabilities: [...TEXT, 'images', 'reasoning', 'tool_calling'], contextLimit: 64000, outputLimit: 16000, costTier: 'standard' },
   { id: 'mdl_yi_lightning', label: 'Yi Lightning', familyId: 'fam_yi', providerModelId: 'yi-lightning', capabilities: [...TEXT], contextLimit: 16000, outputLimit: 8000, costTier: 'low' },
   { id: 'mdl_baichuan4_turbo', label: 'Baichuan4 Turbo', familyId: 'fam_baichuan', providerModelId: 'Baichuan4-Turbo', capabilities: [...TEXT, 'tool_calling'], contextLimit: 32000, outputLimit: 8000, costTier: 'low' },
-  { id: 'mdl_mimo_pro', label: 'MiMo v2.5 Pro', familyId: 'fam_mimo', providerModelId: 'mimo-v2.5-pro', capabilities: [...TEXT, 'images'], contextLimit: 128000, outputLimit: 16000, costTier: 'low' },
+  { id: 'mdl_mimo_pro', label: 'MiMo v2.5 Pro', familyId: 'fam_mimo', providerModelId: 'mimo-v2.5-pro', capabilities: [...TEXT], contextLimit: 128000, outputLimit: 16000, costTier: 'low' },
   { id: 'mdl_mimo', label: 'MiMo v2.5', familyId: 'fam_mimo', providerModelId: 'mimo-v2.5', capabilities: [...TEXT, 'images'], contextLimit: 128000, outputLimit: 16000, costTier: 'low' },
 
   // ── SiliconFlow-hosted models (channel chn_siliconflow) ──
