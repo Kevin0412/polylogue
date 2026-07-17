@@ -80,7 +80,7 @@ function onEnter(event: KeyboardEvent): void {
 function send(): void {
   if (!canSend.value) return;
   const id = props.detail.consultation.id;
-  const message = text.value;
+  const message = text.value || (attachedCount.value > 0 ? '请根据附件内容回答' : '');
   if (isCoordinator.value) {
     store.noteOutgoing(id, message, ['__coordinator']);
     store.send(() => api.agentRound(id, message));

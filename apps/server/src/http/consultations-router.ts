@@ -34,7 +34,7 @@ const broadcastInput = z.object({
   stream: z.boolean().optional(),
 });
 
-const askInput = z.object({ prompt: z.string().min(1), stream: z.boolean().optional() });
+const askInput = z.object({ prompt: z.string(), stream: z.boolean().optional() });
 const attachmentInput = z.object({
   kind: z.enum(['text', 'image', 'file']),
   name: z.string().min(1),
