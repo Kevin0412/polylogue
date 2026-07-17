@@ -55,8 +55,28 @@ async function invoke(action: (typeof actions)[number]): Promise<void> {
 }
 
 const artifacts = computed(() =>
-  [...props.detail.artifacts].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20),
+  [...props.detail.artifacts].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
 );
+
+const typeLabel: Record<string, string> = {
+  branch_digest: '各线程摘要',
+  cross_expert_analysis: '对比分析',
+  checkpoint: '阶段收束',
+  handoff_context: '移交上下文',
+};
+
+/** Group artifacts by type, newest first within each group. */
+const artifactGroups = computed(() => {
+  const map = new Map<string, typeof artifacts.value>();
+  for (const a of artifacts.value) {
+    const group = map.get(a.type) ?? [];
+    group.push(a);
+    map.set(a.type, group);
+  }
+  return [...map.entries()].map(([type, items]) => ({ type, label: typeLabel[type] ?? type, items }));
+});
+
+const expandedGroup = ref<string | null>(null);
 </script>
 
 <template>
@@ -104,8 +124,30 @@ const artifacts = computed(() =>
       </div>
     </template>
 
-    <div class="small muted" style="margin-top: 14px">产物（新到旧）</div>
-    <ArtifactCard v-for="a in artifacts" :key="a.id" :artifact="a" />
+    <div class="small muted" style="margin-top: 14px">产物（{{ artifacts.length }} 份，按类型分组）</div>
     <div v-if="artifacts.length === 0" class="muted small" style="margin-top: 4px">尚无分析产物。</div>
+    <div v-for="group in artifactGroups" :key="group.type" style="margin-top: 8px">
+      <div
+        class="spread small"
+        style="cursor: pointer; padding: 4px 0"
+        @click="expandedGroup = expandedGroup === group.type ? null : group.type"
+      >
+        <span style="font-weight: 550">{{ group.label }} · {{ group.items.length }} 份</span>
+        <span class="muted">{{ expandedGroup === group.type ? '收起' : '展开' }}</span>
+      </div>
+      <template v-if="expandedGroup === group.type || group.items.length === 1">
+        <ArtifactCard
+          v-for="(a, i) in (expandedGroup === group.type ? group.items : group.items.slice(0, 1))"
+          :key="a.id"
+          :artifact="a"
+        />
+        <div
+          v-if="expandedGroup !== group.type && group.items.length > 1"
+          class="small muted"
+          style="padding: 2px 0 4px; cursor: pointer"
+          @click="expandedGroup = group.type"
+        >还有 {{ group.items.length - 1 }} 份更早的结果，点击展开</div>
+      </template>
+    </div>
   </div>
 </template>
