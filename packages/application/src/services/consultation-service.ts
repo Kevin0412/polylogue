@@ -78,11 +78,22 @@ export class ConsultationService {
     return updated;
   }
 
-  /** Use the first expert's model to generate a short title. Does not create any visible message. */
+  /** Use the first expert's model to generate a short title from the actual dialogue. */
   async generateTitle(consultationId: string): Promise<{ title: string }> {
     const consultation = this.get(consultationId);
-    const topic = (consultation.originPrompt || consultation.title || '').trim();
-    if (!topic) return { title: consultation.title };
+    // Collect the first user message and the first assistant response.
+    const branches = this.deps.repos.branches.listByConsultation(consultationId);
+    const firstUserMsg = consultation.originPrompt ?? '';
+    let firstReply = '';
+    for (const b of branches) {
+      const msgs = this.deps.repos.messages.listByBranch(b.id);
+      const assistant = msgs.find((m) => m.role === 'assistant');
+      if (assistant?.content) { firstReply = assistant.content; break; }
+    }
+    const topic = firstReply
+      ? `用户问题：${firstUserMsg.slice(0, 300)}\n\n模型回答摘要：${firstReply.slice(0, 300)}`
+      : firstUserMsg.slice(0, 500);
+    if (!topic.trim()) return { title: consultation.title };
 
     // Pick the first expert with a working route.
     const experts = this.deps.repos.consultations.listExperts(consultationId);
@@ -119,11 +130,11 @@ export class ConsultationService {
         body: JSON.stringify({
           model: model.providerModelId,
           messages: [
-            { role: 'system', content: '用 10 个以内的汉字概括用户问题的主题。只输出概括本身，不要标点，不要解释，不要换行。' },
-            { role: 'user', content: topic.slice(0, 500) },
+            { role: 'system', content: '你是一个标题生成器。根据用户问题生成一个简洁的对话标题（8-15个字），直接提取问题中的关键实体和动作，不要泛泛而谈。只输出标题本身。' },
+            { role: 'user', content: topic.slice(0, 800) },
           ],
-          max_tokens: 20,
-          temperature: 0,
+          max_tokens: 30,
+          temperature: 0.3,
         }),
         signal: controller.signal,
       });

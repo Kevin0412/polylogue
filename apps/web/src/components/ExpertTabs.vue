@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import type { ConsultationDetail } from '../api/types.ts';
 import { useConfigStore } from '../stores/config.ts';
 import { statusLabel, statusTone } from '../ui/labels.ts';
@@ -7,6 +7,17 @@ import { statusLabel, statusTone } from '../ui/labels.ts';
 const props = defineProps<{ detail: ConsultationDetail; activeId: string }>();
 const emit = defineEmits<{ select: [string]; add: [] }>();
 const config = useConfigStore();
+const bar = ref<HTMLElement | null>(null);
+
+/** Translate vertical wheel to horizontal scroll on the tab bar. */
+function onWheel(e: WheelEvent): void {
+  if (!bar.value) return;
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // already horizontal (trackpad)
+  e.preventDefault();
+  bar.value.scrollLeft += e.deltaY;
+}
+onMounted(() => bar.value?.addEventListener('wheel', onWheel, { passive: false }));
+onUnmounted(() => bar.value?.removeEventListener('wheel', onWheel));
 
 const isAgent = computed(() => props.detail.consultation.interactionMode === 'agent');
 
@@ -40,7 +51,7 @@ const tabs = computed(() => {
 </script>
 
 <template>
-  <div class="tabbar">
+  <div ref="bar" class="tabbar">
     <button
       v-for="tab in tabs"
       :key="tab.id"
