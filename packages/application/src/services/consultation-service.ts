@@ -83,16 +83,20 @@ export class ConsultationService {
     const consultation = this.get(consultationId);
     // Collect the first user message and the first assistant response.
     const branches = this.deps.repos.branches.listByConsultation(consultationId);
-    const firstUserMsg = consultation.originPrompt ?? '';
+    let userMsg = consultation.originPrompt ?? '';
     let firstReply = '';
     for (const b of branches) {
       const msgs = this.deps.repos.messages.listByBranch(b.id);
+      if (!userMsg) {
+        const user = msgs.find((m) => m.role === 'user');
+        if (user?.content) userMsg = user.content;
+      }
       const assistant = msgs.find((m) => m.role === 'assistant');
       if (assistant?.content) { firstReply = assistant.content; break; }
     }
     const topic = firstReply
-      ? `用户问题：${firstUserMsg.slice(0, 300)}\n\n模型回答摘要：${firstReply.slice(0, 300)}`
-      : firstUserMsg.slice(0, 500);
+      ? `用户问题：${userMsg.slice(0, 300)}\n\n模型回答：${firstReply.slice(0, 300)}`
+      : userMsg.slice(0, 500);
     if (!topic.trim()) return { title: consultation.title };
 
     // Pick the first expert with a working route.

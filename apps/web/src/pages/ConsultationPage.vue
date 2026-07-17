@@ -85,23 +85,25 @@ const titleGenDone = ref(false);
 watch(() => {
   if (!detail.value || titleGenDone.value) return null;
   for (const round of detail.value.rounds) {
-    for (const dispatch of round.dispatches) {
-      if (dispatch.assistantMessage?.content?.trim()) return true;
+    for (const d of round.dispatches) {
+      if (d.assistantMessage?.content?.trim()) return d.assistantMessage.content;
     }
   }
   return null;
-}, async (ready) => {
-  if (!ready || !detail.value) return;
+}, async (content) => {
+  if (!content || !detail.value || titleGenDone.value) return;
   titleGenDone.value = true;
   const current = detail.value.consultation.title;
-  if (current.length > 30 && !current.includes('附件') && current !== '未命名对话') return;
-  try {
-    const res = await api.post<{ title: string }>(`/consultations/${detail.value.consultation.id}/generate-title`);
-    if (res?.title && res.title !== current) {
-      detail.value.consultation.title = res.title;
-      void store.loadList();
-    }
-  } catch { /* best effort */ }
+  // Always regenerate if the title looks like a placeholder.
+  if (!current || current === '未命名对话' || /\d+ 个附件/.test(current) || current.length <= 3) {
+    try {
+      const res = await api.post<{ title: string }>(`/consultations/${detail.value.consultation.id}/generate-title`);
+      if (res?.title) {
+        detail.value.consultation.title = res.title;
+        void store.loadList();
+      }
+    } catch { /* best effort */ }
+  }
 });
 
 function openCompare(preselect?: string, round?: string): void {
