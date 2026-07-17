@@ -139,7 +139,7 @@ export class ConsultationService {
             { role: 'system', content: 'Generate a title for the conversation and output in JSON format.\n\nEXAMPLE INPUT:\nUser: What is the difference between Python and Rust?\nAssistant: Python is a dynamic language while Rust is a systems language.\n\nEXAMPLE JSON OUTPUT:\n{"title":"Python vs Rust"}' },
             { role: 'user', content: topic.slice(0, 500) },
           ],
-          max_tokens: 512,
+          max_tokens: 4096,
           temperature: 0,
           response_format: { type: 'json_object' },
           stream: false,
