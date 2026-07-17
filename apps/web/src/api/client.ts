@@ -64,6 +64,7 @@ export const api = {
   listConsultations: () => request<Consultation[]>('GET', '/consultations'),
   getConsultation: (id: string) => request<ConsultationDetail>('GET', `/consultations/${id}`),
   createConsultation: (input: Record<string, unknown>) => request<Consultation>('POST', '/consultations', input),
+  updateConsultation: (id: string, patch: Record<string, unknown>) => request<Consultation>('PATCH', `/consultations/${id}`, patch),
   addExperts: (id: string, expertIds: string[]) => request('POST', `/consultations/${id}/experts`, { expertIds }),
   createAttachment: (id: string, input: Omit<Attachment, 'id' | 'consultationId' | 'createdAt'>) =>
     request<Attachment>('POST', `/consultations/${id}/attachments`, input),

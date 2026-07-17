@@ -70,6 +70,13 @@ export class ConsultationService {
     return updated;
   }
 
+  update(id: string, patch: { title?: string }): Consultation {
+    const consultation = this.get(id);
+    const updated = { ...consultation, ...patch, updatedAt: this.deps.clock.now() };
+    this.deps.repos.consultations.save(updated);
+    return updated;
+  }
+
   addExperts(consultationId: string, expertIds: string[]): void {
     const { repos, clock } = this.deps;
     this.get(consultationId);

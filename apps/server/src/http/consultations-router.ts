@@ -76,6 +76,10 @@ export function createConsultationsRouter(services: Services): Router {
     res.json({ ok: true });
   });
 
+  router.patch('/:id', (req, res) => {
+    const patch = z.object({ title: z.string().optional() }).parse(req.body);
+    res.json(services.consultations.update(param(req, 'id'), patch));
+  });
   router.post('/:id/archive', (req, res) => res.json(services.consultations.archive(param(req, 'id'))));
 
   router.post('/:id/experts', (req, res) => {
