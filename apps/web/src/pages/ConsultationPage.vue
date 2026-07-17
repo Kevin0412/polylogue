@@ -60,8 +60,8 @@ async function load(id: string): Promise<void> {
   activeId.value = pickDefaultTab();
   void restoreScroll();
 }
-onMounted(() => void load(props.id));
-watch(() => props.id, (id) => void load(id));
+onMounted(() => { void load(props.id); scheduleTitleGen(); });
+watch(() => props.id, (id) => { titleGenDone.value = false; void load(id); scheduleTitleGen(); });
 onUnmounted(() => store.close());
 
 // New answers and live streams keep the reader anchored at the bottom when they were already there.
@@ -81,7 +81,8 @@ watch(() => {
 
 const titleGenDone = ref(false);
 
-// Once the first assistant response arrives, use an LLM to generate a proper title.
+/** Generate title once the first model responds. Watcher + backup timer. */
+let titleGenTimer: ReturnType<typeof setTimeout> | null = null;
 watch(() => {
   if (!detail.value || titleGenDone.value) return null;
   for (const round of detail.value.rounds) {
@@ -90,11 +91,24 @@ watch(() => {
     }
   }
   return null;
-}, async (content) => {
-  if (!content || !detail.value || titleGenDone.value) return;
+}, (content) => { if (content) doTitleGen(); });
+
+// Backup: poll for first response after a delay, in case SSE missed it.
+function scheduleTitleGen(): void {
+  if (titleGenTimer) clearTimeout(titleGenTimer);
+  titleGenTimer = setTimeout(() => { if (!titleGenDone.value) doTitleGen(); }, 3000);
+}
+
+async function doTitleGen(): Promise<void> {
+  if (titleGenDone.value || !detail.value) return;
+  // Check again that we actually have an assistant response.
+  const hasReply = detail.value.rounds.some((r) =>
+    r.dispatches.some((d) => d.assistantMessage?.content?.trim()),
+  );
+  if (!hasReply) { scheduleTitleGen(); return; }
   titleGenDone.value = true;
+  if (titleGenTimer) { clearTimeout(titleGenTimer); titleGenTimer = null; }
   const current = detail.value.consultation.title;
-  // Always regenerate if the title looks like a placeholder.
   if (!current || current === '未命名对话' || /\d+ 个附件/.test(current) || current.length <= 3) {
     try {
       const res = await api.post<{ title: string }>(`/consultations/${detail.value.consultation.id}/generate-title`);
@@ -104,7 +118,8 @@ watch(() => {
       }
     } catch { /* best effort */ }
   }
-});
+}
+onUnmounted(() => { if (titleGenTimer) clearTimeout(titleGenTimer); });
 
 function openCompare(preselect?: string, round?: string): void {
   comparePreselect.value = preselect;
