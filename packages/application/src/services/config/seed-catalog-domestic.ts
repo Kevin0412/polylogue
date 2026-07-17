@@ -80,6 +80,7 @@ export const DOMESTIC_MODELS: ModelSpec[] = [
   { id: 'mdl_sf_glm45_air', label: 'GLM-4.5 Air (SF)', familyId: 'fam_glm', providerModelId: 'zai-org/GLM-4.5-Air', capabilities: [...TEXT, 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.07, outputPricePerMToken: 0.28 },
 
   // Kimi / Moonshot
+  { id: 'mdl_sf_kimi_k26', label: 'Kimi K2.6 (SF)', familyId: 'fam_kimi', providerModelId: 'Pro/moonshotai/Kimi-K2.6', capabilities: [...TEXT, 'reasoning', 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'standard', inputPricePerMToken: 0.55, outputPricePerMToken: 2.19 },
   { id: 'mdl_sf_kimi_k27_code', label: 'Kimi K2.7 Code (SF)', familyId: 'fam_kimi', providerModelId: 'moonshotai/Kimi-K2.7-Code', capabilities: [...TEXT, 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'standard', inputPricePerMToken: 0.55, outputPricePerMToken: 2.19 },
 
   // MiniMax
@@ -128,6 +129,7 @@ export const DOMESTIC_EXPERTS: ExpertSpec[] = [
   { id: 'exp_sf_glm45_air', label: 'GLM-4.5 Air (SF)', familyId: 'fam_glm', description: 'Zhipu GLM-4.5 Air — lightweight, via SiliconFlow.', tags: ['domestic', 'siliconflow', 'glm', 'low-cost'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_glm45_air' }, manualRoute('mdl_sf_glm45_air')] },
 
   // Kimi
+  { id: 'exp_sf_kimi_k26', label: 'Kimi K2.6 (SF)', familyId: 'fam_kimi', description: 'Moonshot Kimi K2.6 via SiliconFlow.', tags: ['domestic', 'siliconflow', 'kimi', 'reasoning'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_kimi_k26' }, manualRoute('mdl_sf_kimi_k26')] },
   { id: 'exp_sf_kimi_k27_code', label: 'Kimi K2.7 Code (SF)', familyId: 'fam_kimi', description: 'Moonshot Kimi K2.7 Code via SiliconFlow.', tags: ['domestic', 'siliconflow', 'kimi', 'coding'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_kimi_k27_code' }, manualRoute('mdl_sf_kimi_k27_code')] },
 
   // MiniMax
