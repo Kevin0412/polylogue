@@ -103,7 +103,7 @@ async function send(): Promise<void> {
     for (const attachment of attachments.value) await api.createAttachment(created.id, attachment);
     // Fire the round and navigate immediately — models can take tens of seconds,
     // and the thread page shows live progress over SSE.
-    const message = question.value.trim() || (attachments.value.length > 0 ? '请根据附件内容回答' : '');
+    const message = question.value;
     const reportError = (err: unknown): void => {
       store.error = err instanceof Error ? err.message : String(err);
     };
