@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import type { ChannelInstance, ExpertProfile, ExpertSet, ModelProfile } from '@polylogue/domain';
-import { unknownReadiness } from '@polylogue/domain';
+import { type ChannelCapabilities, emptyChannelCapabilities, unknownReadiness } from '@polylogue/domain';
 import type { AppDeps } from '../deps.ts';
 import type { PromptTemplateService } from '../../prompts/prompt-service.ts';
 import type { SettingsService } from '../settings-service.ts';
@@ -222,7 +222,8 @@ export class SeedService {
             id: raw.id, label: raw.label, adapterType: raw.adapterType ?? 'openai_compatible',
             baseUrl: raw.baseUrl ?? null, secretRef: raw.secretRef ?? null,
             cliBinary: null, enabled: raw.enabled ?? true, priority: raw.priority ?? 50,
-            capabilities: caps({ text: true, streaming: true, usage: true, systemRole: true, ...raw.capabilities }),
+            // @ts-ignore — spread user JSON over defaults
+            capabilities: { ...emptyChannelCapabilities(), text: true, streaming: true, usage: true, ...(raw.capabilities ?? {}) },
           };
           repos.channels.save(this.toChannel(c, now));
         }
