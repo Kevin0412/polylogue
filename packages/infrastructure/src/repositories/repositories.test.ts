@@ -106,6 +106,35 @@ describe('consultation branches stay independent', () => {
   });
 });
 
+describe('activity bumps the consultation timestamp', () => {
+  it('newer messages raise updated_at, older replays never lower it', () => {
+    const { repos } = setup();
+    const consultation = makeConsultation(newId('cons'));
+    repos.consultations.save(consultation);
+    const branch: Branch = { id: newId('br'), consultationId: consultation.id, expertId: 'expert-a', createdAt: now };
+    repos.branches.save(branch);
+
+    const later = '2026-01-02T09:30:00.000Z';
+    const message: Message = {
+      id: newId('msg'),
+      consultationId: consultation.id,
+      branchId: branch.id,
+      roundId: null,
+      role: 'user',
+      content: 'follow-up',
+      authorExpertId: null,
+      metadata: {},
+      createdAt: later,
+    };
+    repos.messages.save(message);
+    expect(repos.consultations.get(consultation.id)?.updatedAt).toBe(later);
+
+    // A recovery replay with an old timestamp must not push the thread down the list.
+    repos.messages.save({ ...message, id: newId('msg'), createdAt: '2025-12-31T00:00:00.000Z' });
+    expect(repos.consultations.get(consultation.id)?.updatedAt).toBe(later);
+  });
+});
+
 describe('cascade delete', () => {
   it('removes children when a consultation is deleted', () => {
     const { repos } = setup();

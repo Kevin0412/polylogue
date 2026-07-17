@@ -32,6 +32,17 @@ function toMessage(row: MessageRow): Message {
 export class SqliteMessageRepository implements MessageRepository {
   constructor(private readonly db: Db) {}
 
+  /** Sidebar orders by updated_at; every appended message counts as activity. */
+  private touchConsultation(consultationId: string, at: string): void {
+    this.db
+      .prepare(
+        `UPDATE consultations
+         SET updated_at = CASE WHEN updated_at < @at THEN @at ELSE updated_at END
+         WHERE id = @id`,
+      )
+      .run({ id: consultationId, at });
+  }
+
   get(id: string): Message | null {
     const row = this.db.prepare('SELECT * FROM messages WHERE id = ?').get(id);
     return row ? toMessage(row as MessageRow) : null;
@@ -59,22 +70,26 @@ export class SqliteMessageRepository implements MessageRepository {
   }
 
   save(message: Message): void {
-    this.db
-      .prepare(
-        `INSERT INTO messages (id, consultation_id, branch_id, round_id, role, content, author_expert_id, metadata, created_at)
-         VALUES (@id, @consultationId, @branchId, @roundId, @role, @content, @authorExpertId, @metadata, @createdAt)
-         ON CONFLICT(id) DO UPDATE SET content = excluded.content, metadata = excluded.metadata`,
-      )
-      .run({
-        id: message.id,
-        consultationId: message.consultationId,
-        branchId: message.branchId,
-        roundId: message.roundId,
-        role: message.role,
-        content: message.content,
-        authorExpertId: message.authorExpertId,
-        metadata: stringifyJson(message.metadata),
-        createdAt: message.createdAt,
-      });
+    const tx = this.db.transaction(() => {
+      this.db
+        .prepare(
+          `INSERT INTO messages (id, consultation_id, branch_id, round_id, role, content, author_expert_id, metadata, created_at)
+           VALUES (@id, @consultationId, @branchId, @roundId, @role, @content, @authorExpertId, @metadata, @createdAt)
+           ON CONFLICT(id) DO UPDATE SET content = excluded.content, metadata = excluded.metadata`,
+        )
+        .run({
+          id: message.id,
+          consultationId: message.consultationId,
+          branchId: message.branchId,
+          roundId: message.roundId,
+          role: message.role,
+          content: message.content,
+          authorExpertId: message.authorExpertId,
+          metadata: stringifyJson(message.metadata),
+          createdAt: message.createdAt,
+        });
+      this.touchConsultation(message.consultationId, message.createdAt);
+    });
+    tx();
   }
 }

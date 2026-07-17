@@ -48,9 +48,18 @@ export function createApp(runtime: Runtime, options: AppOptions = {}): Express {
   // Static frontend (production build), with SPA fallback for client routing.
   const webDir = options.webDir ?? null;
   if (webDir && existsSync(webDir)) {
-    app.use(express.static(webDir));
+    // Hashed assets are immutable; index.html must revalidate so open tabs
+    // (and the web build guard) can pick up new builds after a rebuild.
+    app.use(
+      express.static(webDir, {
+        setHeaders: (res, path) => {
+          res.setHeader('Cache-Control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+        },
+      }),
+    );
     app.use((req, res, next) => {
       if (req.method === 'GET' && !req.path.startsWith('/api')) {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(join(webDir, 'index.html'));
       } else {
         next();

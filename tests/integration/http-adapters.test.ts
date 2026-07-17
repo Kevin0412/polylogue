@@ -53,6 +53,25 @@ describe('OpenAICompatibleAdapter contract', () => {
     expect(captured.thinking_budget).toBe(4096);
   });
 
+  it('streams reasoning_content as tagged CoT deltas ahead of the answer', async () => {
+    await withServer(
+      (_req, res) => {
+        sendSse(res, [
+          JSON.stringify({ choices: [{ delta: { reasoning_content: '让我想想…' } }] }),
+          JSON.stringify({ choices: [{ delta: { content: '答案' } }] }),
+          '[DONE]',
+        ]);
+      },
+      async (baseUrl) => {
+        const seen: Array<[string, string]> = [];
+        const result = await adapter.invoke(makeRequest(baseUrl, 'openai_compatible', { stream: true, onChunk: (d, k) => seen.push([k ?? 'text', d]) }));
+        expect(seen).toEqual([['reasoning', '让我想想…'], ['text', '答案']]);
+        expect(result.reasoningText).toBe('让我想想…');
+        expect(result.text).toBe('答案');
+      },
+    );
+  });
+
   it('streams deltas via onChunk', async () => {
     await withServer(
       (_req, res) => {

@@ -20,5 +20,13 @@ fi
 
 echo "[start] building server, MCP and web…"
 npm run build
+
+# Replace any previous instance so ./start.sh always means "serve the newest build".
+if pgrep -f "node apps/server/dist/main.js" >/dev/null 2>&1; then
+  echo "[start] stopping previous instance…"
+  pkill -f "node apps/server/dist/main.js" || true
+  sleep 1
+fi
+
 echo "[start] http://localhost:${PORT:-8787}"
 exec node apps/server/dist/main.js
