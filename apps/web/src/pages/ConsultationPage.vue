@@ -79,6 +79,42 @@ watch(() => {
   }
 });
 
+const titleGenDone = ref(false);
+
+/** Extract a short label from the first assistant response. */
+function titleFromResponse(text: string): string | null {
+  const firstLine = text.trim().split('\n')[0] ?? '';
+  // Strip markdown formatting and common prefixes.
+  const clean = firstLine.replace(/^[*#>-]+\s*/, '').replace(/\*\*/g, '').trim();
+  return clean.length > 4 && clean.length < 40 ? clean : null;
+}
+
+// Replace placeholder titles with a snippet from the first real model response.
+watch(() => {
+  if (!detail.value || titleGenDone.value) return null;
+  for (const round of detail.value.rounds) {
+    for (const dispatch of round.dispatches) {
+      if (dispatch.assistantMessage?.content?.trim()) {
+        return dispatch.assistantMessage.content;
+      }
+    }
+  }
+  return null;
+}, async (content) => {
+  if (!content || !detail.value) return;
+  titleGenDone.value = true;
+  const current = detail.value.consultation.title;
+  // Only replace generic/placeholder-looking titles.
+  if (current.length > 30 && !current.includes('附件') && current !== '未命名对话') return;
+  const label = titleFromResponse(content);
+  if (label) {
+    try {
+      await api.updateConsultation(detail.value.consultation.id, { title: label });
+      void store.loadList();
+    } catch { /* ok */ }
+  }
+});
+
 function openCompare(preselect?: string, round?: string): void {
   comparePreselect.value = preselect;
   compareRound.value = round;
