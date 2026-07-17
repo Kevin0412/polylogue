@@ -16,6 +16,8 @@ import { AdapterInvocationError } from '@polylogue/application';
 export interface FakeBehavior {
   mode?: 'echo' | 'fixed' | 'error' | 'manual' | 'demo';
   text?: string;
+  /** Plaintext chain-of-thought emitted before the answer (streams as kind 'reasoning'). */
+  reasoning?: string;
   errorClass?: ErrorClass;
   errorMessage?: string;
   partialOutput?: string;
@@ -145,8 +147,13 @@ export class FakeChannelAdapter implements ChannelAdapter {
 
     if (behavior.stream && request.onChunk) {
       const size = Math.max(1, behavior.chunkSize ?? 24);
+      if (behavior.reasoning) {
+        for (let i = 0; i < behavior.reasoning.length; i += size) {
+          request.onChunk(behavior.reasoning.slice(i, i + size), 'reasoning');
+        }
+      }
       for (let i = 0; i < text.length; i += size) {
-        request.onChunk(text.slice(i, i + size));
+        request.onChunk(text.slice(i, i + size), 'text');
       }
     }
 
@@ -161,6 +168,7 @@ export class FakeChannelAdapter implements ChannelAdapter {
     return {
       status: 'completed',
       text,
+      reasoningText: behavior.reasoning || null,
       raw: { fake: true, model: request.model.providerModelId, echoed: userText },
       providerSessionId: request.providerSessionId ?? `fake-sess-${request.channel.channelId}`,
       usage,

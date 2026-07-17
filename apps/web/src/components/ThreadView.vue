@@ -113,6 +113,18 @@ function isAnswer(message: Message): boolean {
   return message.role === 'assistant';
 }
 
+/** Live streamed buffers for a dispatch still in flight. */
+function liveOf(view: DispatchView): { text: string; reasoning: string } | null {
+  const id = view.invocations.at(-1)?.id;
+  return id ? store.live[id] ?? null : null;
+}
+
+/** Plaintext chain-of-thought saved with a finished answer. */
+function reasoningOf(message: Message): string | null {
+  const value = message.metadata?.reasoning;
+  return typeof value === 'string' && value.trim() ? value : null;
+}
+
 /** The just-sent message, echoed instantly until the server row shows up. */
 const pendingText = computed(() => {
   const o = store.outgoing;
@@ -165,6 +177,10 @@ const pendingText = computed(() => {
     <template v-for="message in branch?.messages ?? []" :key="message.id">
       <div v-if="message.role === 'user'" class="msg-user">{{ message.content }}</div>
       <div v-else-if="isAnswer(message)" class="msg-assistant">
+        <details v-if="reasoningOf(message)" class="cot">
+          <summary class="small muted" style="cursor: pointer">思考过程</summary>
+          <div class="cot-text">{{ reasoningOf(message) }}</div>
+        </details>
         <MarkdownContent :text="message.content" />
         <div class="action-row">
           <button @click="copy(message.content)">复制</button>
@@ -199,6 +215,17 @@ const pendingText = computed(() => {
           <button class="small" @click="act(view, api.retry)">重试</button>
           <button class="small" @click="act(view, api.fallback)">换下一渠道</button>
           <button class="small ghost" @click="act(view, api.cancel)">忽略</button>
+        </div>
+      </template>
+      <template v-else-if="liveOf(view)">
+        <div v-if="liveOf(view)!.reasoning" class="cot">
+          <div class="small muted" style="margin-bottom: 4px"><span class="typing"><i></i><i></i><i></i></span> 思考中</div>
+          <div class="cot-text">{{ liveOf(view)!.reasoning }}</div>
+        </div>
+        <MarkdownContent v-if="liveOf(view)!.text" :text="liveOf(view)!.text" />
+        <div v-else-if="!liveOf(view)!.reasoning" class="row">
+          <span class="typing"><i></i><i></i><i></i></span>
+          <span class="muted small">{{ statusLabel(status) }}</span>
         </div>
       </template>
       <template v-else>

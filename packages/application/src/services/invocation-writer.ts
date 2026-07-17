@@ -113,9 +113,9 @@ export class InvocationWriter {
     });
   }
 
-  appendChunk(consultationId: string, invocationId: string, seq: number, delta: string): void {
-    this.deps.repos.invocations.appendChunk({ id: newId('chk'), invocationId, seq, delta, createdAt: this.deps.clock.now() });
-    this.deps.events.emit({ type: 'invocation.chunk', consultationId, invocationId, seq, delta });
+  appendChunk(consultationId: string, invocationId: string, seq: number, delta: string, kind: 'text' | 'reasoning' = 'text'): void {
+    this.deps.repos.invocations.appendChunk({ id: newId('chk'), invocationId, seq, delta, kind, createdAt: this.deps.clock.now() });
+    this.deps.events.emit({ type: 'invocation.chunk', consultationId, invocationId, seq, delta, kind });
   }
 
   saveChannelSession(consultation: Consultation, branch: Branch, channel: ChannelInstance, providerSessionId: string): void {
@@ -129,7 +129,7 @@ export class InvocationWriter {
     });
   }
 
-  appendAssistant(consultation: Consultation, branch: Branch, dispatch: Dispatch, expert: ExpertProfile, text: string): void {
+  appendAssistant(consultation: Consultation, branch: Branch, dispatch: Dispatch, expert: ExpertProfile, text: string, reasoningText?: string | null): void {
     const message = {
       id: newId('msg'),
       consultationId: consultation.id,
@@ -138,7 +138,7 @@ export class InvocationWriter {
       role: 'assistant' as const,
       content: text,
       authorExpertId: expert.id,
-      metadata: { dispatchId: dispatch.id },
+      metadata: reasoningText ? { dispatchId: dispatch.id, reasoning: reasoningText } : { dispatchId: dispatch.id },
       createdAt: this.deps.clock.now(),
     };
     this.deps.repos.messages.save(message);

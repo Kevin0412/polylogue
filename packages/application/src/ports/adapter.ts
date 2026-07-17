@@ -60,13 +60,16 @@ export interface AdapterRequest {
   providerSessionId?: string | null;
   /** Stable per-seat seed (the expert id); lets deterministic adapters vary output per expert. */
   expertSeed?: string;
-  onChunk?: (delta: string) => void;
+  /** Streaming callback. `kind` separates visible chain-of-thought ('reasoning') from the answer ('text'). */
+  onChunk?: (delta: string, kind?: 'text' | 'reasoning') => void;
   signal?: AbortSignal;
 }
 
 export interface AdapterResult {
   status: 'completed' | 'manual_required';
   text: string;
+  /** Plaintext chain-of-thought when the vendor exposes it (e.g. reasoning_content); never required. */
+  reasoningText?: string | null;
   raw: unknown;
   providerSessionId: string | null;
   usage: Usage | null;

@@ -187,11 +187,12 @@ export class InvocationEngine {
     let partial = '';
     let seq = 0;
     let streaming = false;
-    const streamable = (options.stream ?? false) && channel.capabilities.streaming;
-    const onChunk = (delta: string): void => {
+    // Stream by default whenever the channel can — the UI renders deltas live.
+    const streamable = (options.stream ?? true) && channel.capabilities.streaming;
+    const onChunk = (delta: string, kind: 'text' | 'reasoning' = 'text'): void => {
       seq += 1;
-      partial += delta;
-      this.writer.appendChunk(consultation.id, invocation.id, seq, delta);
+      if (kind === 'text') partial += delta; // partial output must never include chain-of-thought
+      this.writer.appendChunk(consultation.id, invocation.id, seq, delta, kind);
       if (!streaming) {
         streaming = true;
         invocation = { ...invocation, status: 'streaming' };
@@ -237,7 +238,7 @@ export class InvocationEngine {
       };
       this.writer.save(invocation);
       if (result.providerSessionId) this.writer.saveChannelSession(consultation, branch, channel, result.providerSessionId);
-      this.writer.appendAssistant(consultation, branch, dispatch, expert, result.text);
+      this.writer.appendAssistant(consultation, branch, dispatch, expert, result.text, result.reasoningText);
       this.writer.recordUsage(invocation, general.costCurrency);
       this.writer.updateDispatch(dispatch, 'completed');
       return { invocation, stop: true };

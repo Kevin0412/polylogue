@@ -21,6 +21,9 @@ const MIGRATIONS: Migration[] = [{
   id: '0002_model_reasoning',
   up: `ALTER TABLE model_profiles ADD COLUMN reasoning_effort TEXT;
 ALTER TABLE model_profiles ADD COLUMN extra_params TEXT NOT NULL DEFAULT '{}';`,
+}, {
+  id: '0003_chunk_kind',
+  up: `ALTER TABLE invocation_chunks ADD COLUMN kind TEXT NOT NULL DEFAULT 'text';`,
 }];
 
 export function runMigrations(db: Db): string[] {

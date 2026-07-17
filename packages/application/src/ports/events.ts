@@ -20,6 +20,7 @@ export type DomainEvent =
       invocationId: string;
       seq: number;
       delta: string;
+      kind: 'text' | 'reasoning';
     }
   | { type: 'dispatch.updated'; consultationId: string; dispatchId: string; status: DispatchStatus }
   | { type: 'round.updated'; consultationId: string; roundId: string }

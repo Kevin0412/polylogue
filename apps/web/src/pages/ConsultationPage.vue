@@ -64,8 +64,12 @@ onMounted(() => void load(props.id));
 watch(() => props.id, (id) => void load(id));
 onUnmounted(() => store.close());
 
-// New answers keep the reader anchored at the bottom when they were already there.
-watch(() => detail.value?.rounds.flatMap((r) => r.dispatches.map((d) => d.assistantMessage?.id ?? '')).join(','), async () => {
+// New answers and live streams keep the reader anchored at the bottom when they were already there.
+watch(() => {
+  const ids = detail.value?.rounds.flatMap((r) => r.dispatches.map((d) => d.assistantMessage?.id ?? '')).join(',') ?? '';
+  const liveLen = Object.values(store.live).reduce((sum, v) => sum + v.text.length + v.reasoning.length, 0);
+  return `${ids}:${liveLen}`;
+}, async () => {
   const el = scroller.value;
   if (!el) return;
   const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 160;

@@ -143,8 +143,8 @@ export class SqliteInvocationRepository implements InvocationRepository {
   appendChunk(chunk: InvocationChunk): void {
     this.db
       .prepare(
-        `INSERT INTO invocation_chunks (id, invocation_id, seq, delta, created_at)
-         VALUES (@id, @invocationId, @seq, @delta, @createdAt)`,
+        `INSERT INTO invocation_chunks (id, invocation_id, seq, delta, kind, created_at)
+         VALUES (@id, @invocationId, @seq, @delta, @kind, @createdAt)`,
       )
       .run(chunk);
   }
@@ -154,12 +154,13 @@ export class SqliteInvocationRepository implements InvocationRepository {
       .prepare('SELECT * FROM invocation_chunks WHERE invocation_id = ? ORDER BY seq')
       .all(invocationId)
       .map((r) => {
-        const row = r as { id: string; invocation_id: string; seq: number; delta: string; created_at: string };
+        const row = r as { id: string; invocation_id: string; seq: number; delta: string; kind: string | null; created_at: string };
         return {
           id: row.id,
           invocationId: row.invocation_id,
           seq: row.seq,
           delta: row.delta,
+          kind: (row.kind === 'reasoning' ? 'reasoning' : 'text') as 'text' | 'reasoning',
           createdAt: row.created_at,
         };
       });

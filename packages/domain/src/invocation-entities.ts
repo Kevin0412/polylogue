@@ -69,6 +69,8 @@ export interface InvocationChunk {
   invocationId: string;
   seq: number;
   delta: string;
+  /** 'text' is answer output; 'reasoning' is plaintext chain-of-thought. */
+  kind: 'text' | 'reasoning';
   createdAt: string;
 }
 

@@ -11,9 +11,27 @@ export const useConsultationsStore = defineStore('consultations', () => {
   const error = ref<string | null>(null);
   /** Optimistic echo of the message just sent, shown until the real row arrives. */
   const outgoing = ref<{ consultationId: string; text: string; expertIds: string[]; at: number } | null>(null);
+  /** Live streamed deltas per invocation id — answer text and plaintext chain-of-thought. */
+  const live = ref<Record<string, { text: string; reasoning: string }>>({});
 
   function noteOutgoing(consultationId: string, text: string, expertIds: string[]): void {
     outgoing.value = { consultationId, text, expertIds, at: Date.now() };
+  }
+
+  /** Drop live buffers for invocations that are no longer in flight. */
+  function pruneLive(d: ConsultationDetail): void {
+    const inFlight = new Set<string>();
+    for (const round of d.rounds) {
+      for (const dispatch of round.dispatches) {
+        const last = dispatch.invocations.at(-1);
+        if (last && ['queued', 'running', 'streaming'].includes(last.status)) inFlight.add(last.id);
+      }
+    }
+    const next: Record<string, { text: string; reasoning: string }> = {};
+    for (const [key, value] of Object.entries(live.value)) {
+      if (inFlight.has(key)) next[key] = value;
+    }
+    live.value = next;
   }
   let unsubscribe: (() => void) | null = null;
   let reloadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -24,10 +42,21 @@ export const useConsultationsStore = defineStore('consultations', () => {
 
   async function open(id: string): Promise<void> {
     detail.value = await api.getConsultation(id);
+    live.value = {};
     // Keep the sidebar in sync — a consultation created seconds ago is not in the list yet.
     if (!list.value.some((c) => c.id === id)) void loadList();
     unsubscribe?.();
-    unsubscribe = subscribeEvents(id, () => scheduleReload(id));
+    unsubscribe = subscribeEvents(id, (event) => {
+      // Streamed deltas render directly and must not keep resetting the reload debounce.
+      if (event.type === 'invocation.chunk' && typeof event.invocationId === 'string' && typeof event.delta === 'string') {
+        const entry = live.value[event.invocationId] ?? { text: '', reasoning: '' };
+        if (event.kind === 'reasoning') entry.reasoning += event.delta;
+        else entry.text += event.delta;
+        live.value = { ...live.value, [event.invocationId]: entry };
+        return;
+      }
+      scheduleReload(id);
+    });
     // A round fired right before subscribing (e.g. straight from the home page)
     // emits no event we can see — pick it up with one delayed refresh.
     setTimeout(() => scheduleReload(id), 900);
@@ -43,7 +72,10 @@ export const useConsultationsStore = defineStore('consultations', () => {
   function scheduleReload(id: string): void {
     if (reloadTimer) clearTimeout(reloadTimer);
     reloadTimer = setTimeout(() => {
-      void api.getConsultation(id).then((d) => (detail.value = d));
+      void api.getConsultation(id).then((d) => {
+        detail.value = d;
+        pruneLive(d);
+      });
       void loadList(); // titles/ordering follow activity
     }, 250);
   }
@@ -83,5 +115,5 @@ export const useConsultationsStore = defineStore('consultations', () => {
       });
   }
 
-  return { list, detail, busy, error, outgoing, noteOutgoing, loadList, open, close, run, send, refresh };
+  return { list, detail, busy, error, outgoing, live, noteOutgoing, loadList, open, close, run, send, refresh };
 });

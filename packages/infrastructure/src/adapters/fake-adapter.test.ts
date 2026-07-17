@@ -47,4 +47,14 @@ describe('FakeChannelAdapter demo mode', () => {
     const result = await adapter.invoke(makeRequest({}, 'echo me back'));
     expect(result.text).toBe('[fake-model-1] echo me back');
   });
+
+  it('streams reasoning chunks before answer chunks, each tagged with its kind', async () => {
+    const request = makeRequest({ mode: 'fixed', text: '答案正文四字加四', reasoning: '先想清楚前提', stream: true, chunkSize: 4 }, '问题');
+    const seen: Array<[string, string]> = [];
+    request.onChunk = (delta, kind) => seen.push([kind ?? 'text', delta]);
+    const result = await adapter.invoke(request);
+    expect(seen.map(([k]) => k)).toEqual(['reasoning', 'reasoning', 'text', 'text']);
+    expect(result.reasoningText).toBe('先想清楚前提');
+    expect(result.text).toBe('答案正文四字加四');
+  });
 });

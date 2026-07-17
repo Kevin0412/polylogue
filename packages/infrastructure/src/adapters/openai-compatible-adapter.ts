@@ -87,37 +87,47 @@ export class OpenAICompatibleAdapter implements ChannelAdapter {
 
   private async readJson(res: Response): Promise<AdapterResult> {
     const json = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string | null } }>;
+      choices?: Array<{ message?: { content?: string | null; reasoning_content?: string | null } }>;
       usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
     };
-    const text = json.choices?.[0]?.message?.content ?? '';
-    return { status: 'completed', text, raw: json, providerSessionId: null, usage: mapUsage(json.usage), costType: 'api', estimatedCost: null };
+    const message = json.choices?.[0]?.message;
+    const text = message?.content ?? '';
+    return {
+      status: 'completed', text, reasoningText: message?.reasoning_content || null,
+      raw: json, providerSessionId: null, usage: mapUsage(json.usage), costType: 'api', estimatedCost: null,
+    };
   }
 
   private async readStream(res: Response, request: AdapterRequest): Promise<AdapterResult> {
     if (!res.body) throw new AdapterInvocationError('empty stream body', 'uncertain');
     let text = '';
+    let reasoning = '';
     let usage: Usage | null = null;
     const raw: unknown[] = [];
     try {
       for await (const payload of readSse(res.body)) {
         if (payload === '[DONE]') break;
         const chunk = JSON.parse(payload) as {
-          choices?: Array<{ delta?: { content?: string } }>;
+          choices?: Array<{ delta?: { content?: string; reasoning_content?: string } }>;
           usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
         };
         raw.push(chunk);
-        const delta = chunk.choices?.[0]?.delta?.content;
-        if (typeof delta === 'string' && delta.length > 0) {
-          text += delta;
-          request.onChunk?.(delta);
+        const delta = chunk.choices?.[0]?.delta;
+        // DeepSeek / Qwen / GLM expose plaintext chain-of-thought as reasoning_content.
+        if (typeof delta?.reasoning_content === 'string' && delta.reasoning_content.length > 0) {
+          reasoning += delta.reasoning_content;
+          request.onChunk?.(delta.reasoning_content, 'reasoning');
+        }
+        if (typeof delta?.content === 'string' && delta.content.length > 0) {
+          text += delta.content;
+          request.onChunk?.(delta.content, 'text');
         }
         if (chunk.usage) usage = mapUsage(chunk.usage);
       }
     } catch (err) {
       throw new AdapterInvocationError(`stream failed: ${String(err)}`, classifyFetchError(err), { partialOutput: text || null });
     }
-    return { status: 'completed', text, raw, providerSessionId: null, usage, costType: 'api', estimatedCost: null };
+    return { status: 'completed', text, reasoningText: reasoning || null, raw, providerSessionId: null, usage, costType: 'api', estimatedCost: null };
   }
 
   async checkReadiness(channel: ChannelRuntimeConfig): Promise<ReadinessReport> {
