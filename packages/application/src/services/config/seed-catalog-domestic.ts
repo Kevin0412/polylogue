@@ -155,6 +155,12 @@ export const DOMESTIC_EXPERTS: ExpertSpec[] = [
   { id: 'exp_sf_longcat', label: 'LongCat 2.0 (SF)', familyId: 'fam_yi', description: 'Meituan LongCat 2.0 via SiliconFlow.', tags: ['domestic', 'siliconflow'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_longcat' }, manualRoute('mdl_sf_longcat')] },
   { id: 'exp_sf_nex_n2', label: 'Nex N2 Pro (SF)', familyId: 'fam_yi', description: 'Nex AGI N2 Pro via SiliconFlow.', tags: ['domestic', 'siliconflow'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_nex_n2' }, manualRoute('mdl_sf_nex_n2')] },
 
+  // SF experts without model-size siblings
+  { id: 'exp_sf_qwen36_35b', label: 'Qwen3.6 35B MoE (SF)', familyId: 'fam_qwen', description: 'Qwen3.6 35B-A3B MoE via SiliconFlow.', tags: ['domestic', 'siliconflow', 'qwen'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_qwen36_35b' }, manualRoute('mdl_sf_qwen36_35b')] },
+  { id: 'exp_sf_qwen35_35b', label: 'Qwen3.5 35B MoE (SF)', familyId: 'fam_qwen', description: 'Qwen3.5 35B-A3B MoE via SiliconFlow.', tags: ['domestic', 'siliconflow', 'qwen'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_qwen35_35b' }, manualRoute('mdl_sf_qwen35_35b')] },
+  { id: 'exp_sf_qwen35_9b', label: 'Qwen3.5 9B (SF)', familyId: 'fam_qwen', description: 'Qwen3.5 9B via SiliconFlow — small and cheap.', tags: ['domestic', 'siliconflow', 'qwen', 'low-cost'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_qwen35_9b' }, manualRoute('mdl_sf_qwen35_9b')] },
+  { id: 'exp_sf_qwen3_vl_32b_instruct', label: 'Qwen3-VL 32B Instruct (SF)', familyId: 'fam_qwen', description: 'Qwen3-VL-32B-Instruct — vision without thinking overhead, via SiliconFlow.', tags: ['domestic', 'siliconflow', 'vision'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_qwen3_vl_32b_instruct' }, manualRoute('mdl_sf_qwen3_vl_32b_instruct')] },
+
   // SF vision experts
   { id: 'exp_sf_qwen3_vl_32b', label: 'Qwen3-VL 32B (SF)', familyId: 'fam_qwen', description: 'Qwen3-VL-32B-Thinking — vision + reasoning, via SiliconFlow.', tags: ['domestic', 'siliconflow', 'vision', 'reasoning'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_qwen3_vl_32b' }, manualRoute('mdl_sf_qwen3_vl_32b')] },
   { id: 'exp_sf_glm45v', label: 'GLM-4.5V (SF)', familyId: 'fam_glm', description: 'GLM-4.5V — vision model, via SiliconFlow.', tags: ['domestic', 'siliconflow', 'vision'], routes: [{ channelId: 'chn_siliconflow', modelId: 'mdl_sf_glm45v' }, manualRoute('mdl_sf_glm45v')] },
