@@ -60,8 +60,12 @@ function toggle(id: string): void {
   emit('update:modelValue', [...next]);
 }
 function applySet(ids: string[]): void {
-  const valid = ids.filter((id) => config.enabledExperts.some((e) => e.id === id));
+  const valid = ids.filter((id) => config.enabledExperts.some((e) => e.id === id) && readyExpertIds.value.has(id));
   emit('update:modelValue', [...new Set([...props.locked ?? [], ...valid])]);
+}
+async function deleteSet(id: string): Promise<void> {
+  await api.deleteExpertSet(id);
+  await config.load();
 }
 function clear(): void {
   emit('update:modelValue', [...(props.locked ?? [])]);
@@ -103,7 +107,10 @@ async function saveAsSet(): Promise<void> {
     <div class="picker-group">
       <div class="head-line">常用组合</div>
       <div class="row">
-        <span v-for="set in sets" :key="set.id" class="chip" @click="applySet(set.expertIds)">{{ set.label }} · {{ set.expertIds.length }}</span>
+        <span v-for="set in sets" :key="set.id" class="chip" style="position:relative" @click="applySet(set.expertIds)">
+          {{ set.label }} · {{ set.expertIds.length }}
+          <button v-if="!set.builtin" class="ghost small" style="margin-left:2px;padding:0 3px;color:var(--err)" @click.stop="deleteSet(set.id)">×</button>
+        </span>
       </div>
     </div>
 
