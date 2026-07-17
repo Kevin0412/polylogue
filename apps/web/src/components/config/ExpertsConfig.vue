@@ -24,6 +24,8 @@ const sets = computed(() => config.bundle?.expertSets ?? []);
 const adding = ref(false);
 const editingId = ref<string | null>(null);
 const testResult = ref<Record<string, string>>({});
+const testing = ref<Set<string>>(new Set());
+const pageError = ref('');
 const form = reactive({
   label: '', familyId: '', description: '', tags: '', systemPrompt: '', systemPromptEnabled: false,
   defaultParticipation: true, premium: false, enabled: true, routes: [] as RouteDraft[],
@@ -35,14 +37,26 @@ const setExperts = ref<Set<string>>(new Set());
 const setForm = reactive({ key: '', label: '', description: '' });
 
 async function reload(fn: () => Promise<unknown>): Promise<void> {
-  await fn();
-  await config.load();
+  pageError.value = '';
+  try {
+    await fn();
+    await config.load();
+  } catch (err) {
+    pageError.value = err instanceof Error ? err.message : String(err);
+  }
 }
 const toggle = (expert: Expert) => reload(() => api.updateExpert(expert.id, { enabled: !expert.enabled }));
 
 async function test(expert: Expert): Promise<void> {
-  const result = await api.testExpert(expert.id);
-  testResult.value = { ...testResult.value, [expert.id]: result.ok ? `正常：${result.text?.slice(0, 60)}` : `出错：${result.error}` };
+  testing.value = new Set([...testing.value, expert.id]);
+  try {
+    const result = await api.testExpert(expert.id);
+    testResult.value = { ...testResult.value, [expert.id]: result.ok ? `正常：${result.text?.slice(0, 60)}` : `出错：${result.error}` };
+  } catch (err) {
+    testResult.value = { ...testResult.value, [expert.id]: `出错：${err instanceof Error ? err.message : String(err)}` };
+  } finally {
+    testing.value = new Set([...testing.value].filter((id) => id !== expert.id));
+  }
 }
 
 function addRoute(): void {
@@ -135,6 +149,7 @@ async function saveSet(): Promise<void> {
     </select>
     <span class="small muted">{{ experts.length }} 个</span>
   </div>
+  <div v-if="pageError" class="err-text small" style="margin-bottom: 6px">{{ pageError }}</div>
 
   <template v-if="setEditor"><div class="drawer-mask" @click="closeSetEditor()"></div><div class="drawer">
     <div class="spread"><h3>{{ editingSetId ? '编辑集合' : '新建集合' }}</h3><button class="ghost" @click="closeSetEditor()">关闭</button></div>
@@ -189,8 +204,13 @@ async function saveSet(): Promise<void> {
       <td class="small">{{ config.familyLabel(expert.familyId) }}</td>
       <td class="small">{{ expert.routes.map((route) => config.channelLabel(route.channelId)).join(' → ') || '仅手动兜底' }}</td>
       <td class="small">{{ expert.tags.join(', ') }}</td>
-      <td><button class="small ghost" @click="toggle(expert)">{{ expert.enabled ? '启用' : '停用' }}</button></td>
-      <td class="row"><button class="small ghost" @click="edit(expert)">编辑</button><button class="small" @click="test(expert)">测试</button><span v-if="testResult[expert.id]" class="small muted">{{ testResult[expert.id] }}</span></td>
+      <td><button class="small ghost" @click="toggle(expert)">{{ expert.enabled ? '停用' : '启用' }}</button></td>
+      <td class="row">
+        <button class="small ghost" @click="edit(expert)">编辑</button>
+        <button class="small" :disabled="testing.has(expert.id)" @click="test(expert)">{{ testing.has(expert.id) ? '测试中…' : '测试' }}</button>
+        <span v-if="testing.has(expert.id)" class="small muted">正在真实调用一次模型…</span>
+        <span v-else-if="testResult[expert.id]" class="small muted">{{ testResult[expert.id] }}</span>
+      </td>
     </tr></tbody>
   </table>
 </template>

@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import { api } from '../../api/client.ts';
 import { useConfigStore } from '../../stores/config.ts';
 import type { Channel } from '../../api/types.ts';
-import { readinessLabel } from '../../ui/labels.ts';
+import { readinessDetailLabel, readinessLabel } from '../../ui/labels.ts';
 
 const config = useConfigStore();
 const query = ref('');
@@ -131,15 +131,20 @@ function readinessClass(s: string): string {
       <tr v-for="c in channels" :key="c.id">
         <td>{{ c.label }}<div class="small muted mono">{{ c.baseUrl || c.cliBinary || '—' }}</div></td>
         <td class="small">{{ c.adapterType }}</td>
-        <td><span class="badge" :class="readinessClass(c.readiness.status)">{{ readinessLabel(c.readiness.status) }}</span><div v-if="c.readiness.lastError" class="small err-text">{{ c.readiness.lastError }}</div></td>
+        <td>
+          <span class="badge" :class="readinessClass(c.readiness.status)">{{ readinessLabel(c.readiness.status) }}</span>
+          <div v-if="readinessDetailLabel(c.readiness.detail)" class="small muted">{{ readinessDetailLabel(c.readiness.detail) }}</div>
+          <div v-if="c.readiness.lastError && !c.readiness.detail" class="small err-text">{{ c.readiness.lastError }}</div>
+          <div v-if="c.readiness.checkedAt" class="small muted">检测于 {{ new Date(c.readiness.checkedAt).toLocaleTimeString() }}</div>
+        </td>
         <td>
           <span v-if="c.secretRef" class="badge" :class="c.secretPresent ? 'ok' : 'warn'">{{ c.secretPresent ? '已配置' : '缺失' }}</span>
           <span v-else class="small muted">—</span>
           <button v-if="c.secretRef && c.secretPresent !== true" class="small" style="margin-left: 6px" @click="edit(c)">填入密钥</button>
         </td>
-        <td><button class="small ghost" @click="toggle(c)">{{ c.enabled ? '启用' : '停用' }}</button></td>
+        <td><button class="small ghost" @click="toggle(c)">{{ c.enabled ? '停用' : '启用' }}</button></td>
         <td class="row">
-          <button class="small" :disabled="busy === c.id" @click="test(c)">测试</button>
+          <button class="small" :disabled="busy === c.id" @click="test(c)">{{ busy === c.id ? '测试中…' : '测试' }}</button>
           <button class="small ghost" @click="edit(c)">编辑</button>
           <button class="small ghost" @click="withReload(c.id, () => api.deleteChannel(c.id))">删除</button>
         </td>

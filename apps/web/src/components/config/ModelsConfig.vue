@@ -28,10 +28,16 @@ const form = reactive({
   capabilities: { text: true, images: false, streaming: true, usage: true, reasoning: false, system_role: true, tool_calling: false } as Record<string, boolean>,
 });
 const formError = ref('');
+const pageError = ref('');
 
 async function reload(fn: () => Promise<unknown>): Promise<void> {
-  await fn();
-  await config.load();
+  pageError.value = '';
+  try {
+    await fn();
+    await config.load();
+  } catch (err) {
+    pageError.value = err instanceof Error ? err.message : String(err);
+  }
 }
 const toggle = (m: Model) => reload(() => api.updateModel(m.id, { enabled: !m.enabled }));
 const clone = (m: Model) => reload(() => api.cloneModel(m.id));
@@ -133,6 +139,7 @@ async function createFamily(): Promise<void> {
     <button class="primary small" style="margin-top: 8px" :disabled="!form.label || !form.familyId" @click="create">{{ editingId ? '保存模型' : '创建' }}</button>
   </div></template>
 
+  <div v-if="pageError" class="err-text small" style="margin-bottom: 6px">{{ pageError }}</div>
   <table class="table">
     <thead><tr><th>模型</th><th>家族</th><th>Provider id</th><th>能力</th><th>成本档</th><th></th></tr></thead>
     <tbody>
@@ -143,7 +150,7 @@ async function createFamily(): Promise<void> {
         <td class="small">{{ m.capabilities.join(', ') }}</td>
         <td class="small">{{ m.costTier }}</td>
         <td class="row">
-          <button class="small ghost" @click="toggle(m)">{{ m.enabled ? '启用' : '停用' }}</button>
+          <button class="small ghost" @click="toggle(m)">{{ m.enabled ? '停用' : '启用' }}</button>
           <button class="small ghost" @click="edit(m)">编辑</button>
           <button class="small ghost" @click="clone(m)">克隆</button>
           <button class="small ghost" @click="del(m)">删除</button>

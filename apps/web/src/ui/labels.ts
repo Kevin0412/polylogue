@@ -89,6 +89,33 @@ export function readinessLabel(status: string): string {
   return READINESS[status] ?? status;
 }
 
+/** Probe explanations produced by the adapters (English at the source, shown in Chinese). */
+const READINESS_DETAIL: Record<string, string> = {
+  'API key present (not verified without a call)': '已配置密钥（未实际调用验证）',
+  'API key present (not verified without a paid call)': '已配置密钥（验证需付费调用，未执行）',
+  'authentication rejected': '密钥被拒绝（无效或已过期）',
+  'claude CLI not found on PATH': '未找到 claude 命令',
+  'claude --version returned non-zero': 'claude 命令无法运行',
+  'codex CLI not found on PATH': '未找到 codex 命令',
+  'codex --version returned non-zero': 'codex 命令无法运行',
+  'fake adapter': '演示适配器，无需配置',
+  'manual web import (human relays the prompt)': '手动模式，人工转发提示词',
+  'models endpoint reachable': '接口可达，密钥有效',
+  'no API key configured': '未配置密钥',
+  'no base URL configured': '未配置 Base URL',
+  'unreachable': '无法连接（网络或地址问题）',
+};
+
+export function readinessDetailLabel(detail: string | null): string | null {
+  if (!detail) return null;
+  if (READINESS_DETAIL[detail]) return READINESS_DETAIL[detail];
+  const http = detail.match(/^models endpoint returned (\d+)$/);
+  if (http) return `模型列表接口返回 HTTP ${http[1]}`;
+  const adapter = detail.match(/^no adapter: (.+)$/);
+  if (adapter) return `没有对应适配器：${adapter[1]}`;
+  return detail;
+}
+
 /** Field names inside structured analysis artifacts (plan §10 vocabulary). */
 const ANALYSIS_FIELD: Record<string, string> = {
   consensus: '共识',
