@@ -8,7 +8,7 @@ import { caps } from './seed-types.ts';
 import { matchesV1Routes } from './seed-upgrade.ts';
 
 const SEED_FLAG = 'seededVersion';
-const SEED_VERSION = 8;
+const SEED_VERSION = 9;
 
 /**
  * Seeds a usable default configuration. A fresh database gets the full catalog;
@@ -71,8 +71,7 @@ export class SeedService {
           repos.channels.save({ ...ch, capabilities: { ...ch.capabilities, images: true }, updatedAt: now });
         }
       }
-      // v8: correct a v6 upgrade bug — mdl_mimo_pro got images incorrectly. Also
-      // ensure the genuinely vision-capable models have images.
+      // v8: correct a v6 upgrade bug — mdl_mimo_pro got images incorrectly.
       const pro = repos.models.get('mdl_mimo_pro');
       if (pro && pro.capabilities.includes('images')) {
         repos.models.save({ ...pro, capabilities: pro.capabilities.filter((c) => c !== 'images'), vision: false, updatedAt: now });
@@ -85,6 +84,12 @@ export class SeedService {
         if (m && !m.capabilities.includes('images')) {
           repos.models.save({ ...m, capabilities: [...m.capabilities, 'images'], vision: true, updatedAt: now });
         }
+      }
+
+      // v9: exp_mimo used to route to mdl_mimo_pro (no images). Switch to mdl_mimo (has images).
+      const mimo = repos.experts.get('exp_mimo');
+      if (mimo) {
+        repos.experts.save({ ...mimo, routes: this.toExpert(EXPERTS.find((e) => e.id === 'exp_mimo')!, now).routes, updatedAt: now });
       }
 
       const insertedExperts = new Set<string>();
