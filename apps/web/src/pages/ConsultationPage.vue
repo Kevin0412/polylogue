@@ -108,16 +108,13 @@ async function doTitleGen(): Promise<void> {
   if (!hasReply) { scheduleTitleGen(); return; }
   titleGenDone.value = true;
   if (titleGenTimer) { clearTimeout(titleGenTimer); titleGenTimer = null; }
-  const current = detail.value.consultation.title;
-  if (!current || current === '未命名对话' || /\d+ 个附件/.test(current) || current.length <= 3) {
-    try {
-      const res = await api.post<{ title: string }>(`/consultations/${detail.value.consultation.id}/generate-title`);
-      if (res?.title) {
-        detail.value.consultation.title = res.title;
-        void store.loadList();
-      }
-    } catch { /* best effort */ }
-  }
+  try {
+    const res = await api.post<{ title: string }>(`/consultations/${detail.value.consultation.id}/generate-title`);
+    if (res?.title) {
+      detail.value.consultation.title = res.title;
+      void store.loadList();
+    }
+  } catch { /* best effort */ }
 }
 onUnmounted(() => { if (titleGenTimer) clearTimeout(titleGenTimer); });
 
