@@ -55,20 +55,28 @@ export class EnvFileSecretResolver implements SecretResolver {
   }
 
   /** Persist a secret to the local secrets file with user-only permissions. */
-  writeSecret(key: string, value: string): void {
+  write(key: string, value: string): void {
+    this.writeFile({ ...this.loadFile(), [key]: value });
+  }
+
+  remove(key: string): void {
+    const next = { ...this.loadFile() };
+    delete next[key];
+    this.writeFile(next);
+  }
+
+  private writeFile(entries: Record<string, string>): void {
     if (!this.secretsFilePath) {
       throw new Error('No secrets file path configured');
     }
     mkdirSync(dirname(this.secretsFilePath), { recursive: true });
-    const current = this.loadFile();
-    const next = { ...current, [key]: value };
-    writeFileSync(this.secretsFilePath, JSON.stringify(next, null, 2), { mode: 0o600 });
+    writeFileSync(this.secretsFilePath, JSON.stringify(entries, null, 2), { mode: 0o600 });
     try {
       chmodSync(this.secretsFilePath, 0o600);
     } catch {
       // Best-effort on platforms without POSIX permissions.
     }
-    this.cache = next;
+    this.cache = entries;
   }
 }
 

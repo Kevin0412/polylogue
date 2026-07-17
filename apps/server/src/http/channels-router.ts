@@ -54,5 +54,13 @@ export function createChannelsRouter(services: Services): Router {
       res.json(await services.channels.test(param(req, 'id')));
     }),
   );
+  // Write-only key intake: the value is stored locally and never echoed back.
+  router.put('/:id/secret', asyncHandler(async (req, res) => {
+    const { value } = z.object({ value: z.string().min(1).max(4096) }).parse(req.body);
+    res.json(await services.channels.setSecret(param(req, 'id'), value));
+  }));
+  router.delete('/:id/secret', asyncHandler(async (req, res) => {
+    res.json(await services.channels.clearSecret(param(req, 'id')));
+  }));
   return router;
 }

@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import express, { type Express } from 'express';
 import type { Runtime } from '@polylogue/infrastructure';
 import { errorHandler, notFoundHandler } from './http/errors.ts';
@@ -60,7 +59,9 @@ export function createApp(runtime: Runtime, options: AppOptions = {}): Express {
     app.use((req, res, next) => {
       if (req.method === 'GET' && !req.path.startsWith('/api')) {
         res.setHeader('Cache-Control', 'no-cache');
-        res.sendFile(join(webDir, 'index.html'));
+        // root form: dotfile screening applies to the relative part only, so the
+        // app still serves from installs living under dot-directories.
+        res.sendFile('index.html', { root: webDir });
       } else {
         next();
       }

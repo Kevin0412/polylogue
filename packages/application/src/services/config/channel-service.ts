@@ -84,6 +84,41 @@ export class ChannelService {
     this.deps.repos.channels.delete(id);
   }
 
+  /**
+   * Accepts a key pasted in the UI. Write-only: the value goes into the local
+   * secrets store under the channel's ref name and is never read back out,
+   * logged, or included in config exports.
+   */
+  async setSecret(id: string, value: string): Promise<ChannelInstance & { secretPresent: boolean }> {
+    const channel = this.get(id);
+    const secret = value.trim();
+    if (secret.length === 0 || secret.length > 4096) throw new ValidationError('key must be 1-4096 characters');
+    // eslint-disable-next-line no-control-regex
+    if (/[\x00-\x1f\x7f]/.test(secret)) throw new ValidationError('key contains control characters');
+    if (!this.deps.secrets.write) throw new ValidationError('this runtime has no writable secrets store');
+    // env:-prefixed refs are satisfied only by real env vars — store under the bare
+    // name and point the channel at it (a real env var still wins if both exist).
+    const ref = channel.secretRef?.replace(/^env:/, '') ?? `${channel.id}_KEY`;
+    validateSecretReference(ref);
+    this.deps.secrets.write(ref, secret);
+    if (ref !== channel.secretRef) {
+      this.deps.repos.channels.save({ ...channel, secretRef: ref, updatedAt: this.deps.clock.now() });
+    }
+    await this.test(id);
+    return { ...this.get(id), secretPresent: this.deps.secrets.has(ref) };
+  }
+
+  /** Removes the stored key from the local secrets store (env vars are untouched). */
+  async clearSecret(id: string): Promise<ChannelInstance & { secretPresent: boolean }> {
+    const channel = this.get(id);
+    if (channel.secretRef && this.deps.secrets.remove) {
+      this.deps.secrets.remove(channel.secretRef.replace(/^env:/, ''));
+      await this.test(id);
+    }
+    const fresh = this.get(id);
+    return { ...fresh, secretPresent: this.deps.secrets.has(fresh.secretRef) };
+  }
+
   /** Run a readiness probe and persist the result on the channel. */
   async test(id: string): Promise<ReadinessState> {
     const channel = this.get(id);

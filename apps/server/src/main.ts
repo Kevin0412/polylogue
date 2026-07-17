@@ -8,14 +8,16 @@ const dbPath = process.env.POLYLOGUE_DB ?? resolve(cwd, 'data/polylogue.db');
 const secretsFilePath = process.env.POLYLOGUE_SECRETS ?? resolve(cwd, 'config/secrets.local.json');
 const webDir = process.env.POLYLOGUE_WEB_DIR ?? resolve(cwd, 'apps/web/dist');
 const port = Number(process.env.PORT ?? 8787);
+// The UI can accept pasted API keys, so default to loopback; set HOST=0.0.0.0 to expose on LAN.
+const host = process.env.HOST ?? '127.0.0.1';
 const logLevel = (process.env.LOG_LEVEL as LogLevel | undefined) ?? 'info';
 
 const runtime = createRuntime({ dbPath, secretsFilePath, logLevel });
 await runtime.services.channels.refreshAll();
 const app = createApp(runtime, { webDir });
 
-const server = app.listen(port, () => {
-  runtime.logger.info('polylogue server listening', { port, dbPath });
+const server = app.listen(port, host, () => {
+  runtime.logger.info('polylogue server listening', { host, port, dbPath });
 });
 
 function shutdown(signal: string): void {

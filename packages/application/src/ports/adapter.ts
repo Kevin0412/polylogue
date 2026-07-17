@@ -125,4 +125,7 @@ export interface SecretResolver {
   resolve(secretRef: string | null): string | null;
   /** Whether a secret is present without revealing it (for readiness). */
   has(secretRef: string | null): boolean;
+  /** Write-only intake for keys pasted in the UI: persist into the local secrets store (never env). */
+  write?(name: string, value: string): void;
+  remove?(name: string): void;
 }

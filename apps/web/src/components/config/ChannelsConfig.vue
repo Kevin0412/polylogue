@@ -23,6 +23,8 @@ const adding = ref(false);
 const busy = ref('');
 const editingId = ref<string | null>(null);
 const error = ref('');
+const keyValue = ref('');
+const editingChannel = computed(() => (config.bundle?.channels ?? []).find((c) => c.id === editingId.value) ?? null);
 const capabilityKeys = ['text', 'images', 'streaming', 'usage', 'reasoning', 'systemRole', 'toolCalling'] as const;
 const form = reactive({
   label: '', adapterType: 'openai_compatible', baseUrl: '', secretRef: '', cliBinary: '', cliArgs: '', priority: 0,
@@ -52,9 +54,15 @@ async function create(): Promise<void> {
   await withReload(editingId.value ?? 'new', () => editingId.value ? api.updateChannel(editingId.value, input as Partial<Channel>) : api.createChannel(input as Partial<Channel>));
   cancelEdit();
 }
+const saveKey = () => withReload(editingId.value ?? '', async () => {
+  await api.setChannelSecret(editingId.value!, keyValue.value);
+  keyValue.value = '';
+});
+const clearKey = () => withReload(editingId.value ?? '', () => api.clearChannelSecret(editingId.value!));
 function edit(channel: Channel): void {
   editingId.value = channel.id;
   adding.value = true;
+  keyValue.value = '';
   Object.assign(form, {
     label: channel.label, adapterType: channel.adapterType, baseUrl: channel.baseUrl ?? '', secretRef: channel.secretRef ?? '',
     cliBinary: channel.cliBinary ?? '', cliArgs: channel.cliArgs.join(' '), priority: channel.priority,
@@ -73,7 +81,7 @@ function readinessClass(s: string): string {
 
 <template>
   <div class="spread"><h3>渠道</h3><button class="small" @click="adding ? cancelEdit() : adding = true">+ 新增渠道</button></div>
-  <p class="muted small">API key 存在环境变量或 <span class="mono">config/secrets.local.json</span> 中，这里只引用名字，绝不保存明文。</p>
+  <p class="muted small">点「编辑」即可直接粘贴 API Key（只写入本机 <span class="mono">config/secrets.local.json</span>，不入数据库、不回显、不随配置导出）；环境变量方式仍然可用。</p>
   <div class="row" style="margin-bottom: 8px">
     <input v-model="query" placeholder="搜索渠道 / 适配器 / 地址…" style="max-width: 280px" />
     <select v-model="stateFilter" style="max-width: 140px">
@@ -93,6 +101,18 @@ function readinessClass(s: string): string {
     </div>
     <label>Base URL</label><input v-model="form.baseUrl" placeholder="https://api.example.com/v1" />
     <label>密钥引用（环境变量 / secrets 文件里的键名）</label><input v-model="form.secretRef" placeholder="MY_API_KEY" />
+    <template v-if="editingId">
+      <label>API Key</label>
+      <div class="row">
+        <input v-model="keyValue" type="password" autocomplete="off" placeholder="粘贴 API Key，保存后不可回看" style="flex: 1" />
+        <button class="small" :disabled="!keyValue.trim() || busy === editingId" @click="saveKey">保存密钥</button>
+        <button v-if="editingChannel?.secretPresent" class="small ghost" :disabled="busy === editingId" @click="clearKey">清除</button>
+      </div>
+      <p class="small muted" style="margin-top: 4px">
+        <span class="badge" :class="editingChannel?.secretPresent ? 'ok' : 'warn'">{{ editingChannel?.secretPresent ? '已配置' : '缺失' }}</span>
+        密钥只写入本机文件（权限 0600），界面永不回显。
+      </p>
+    </template>
     <div class="row">
       <div style="flex: 1"><label>CLI 程序</label><input v-model="form.cliBinary" placeholder="claude" /></div>
       <div style="flex: 2"><label>CLI 参数（空格分隔）</label><input v-model="form.cliArgs" /></div>
@@ -112,7 +132,11 @@ function readinessClass(s: string): string {
         <td>{{ c.label }}<div class="small muted mono">{{ c.baseUrl || c.cliBinary || '—' }}</div></td>
         <td class="small">{{ c.adapterType }}</td>
         <td><span class="badge" :class="readinessClass(c.readiness.status)">{{ readinessLabel(c.readiness.status) }}</span><div v-if="c.readiness.lastError" class="small err-text">{{ c.readiness.lastError }}</div></td>
-        <td><span v-if="c.secretRef" class="badge" :class="c.secretPresent ? 'ok' : 'warn'">{{ c.secretPresent ? '已配置' : '缺失' }}</span><span v-else class="small muted">—</span></td>
+        <td>
+          <span v-if="c.secretRef" class="badge" :class="c.secretPresent ? 'ok' : 'warn'">{{ c.secretPresent ? '已配置' : '缺失' }}</span>
+          <span v-else class="small muted">—</span>
+          <button v-if="c.secretRef && c.secretPresent !== true" class="small" style="margin-left: 6px" @click="edit(c)">填入密钥</button>
+        </td>
         <td><button class="small ghost" @click="toggle(c)">{{ c.enabled ? '启用' : '停用' }}</button></td>
         <td class="row">
           <button class="small" :disabled="busy === c.id" @click="test(c)">测试</button>
