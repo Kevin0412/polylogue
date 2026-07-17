@@ -17,7 +17,7 @@ const CORE_FAMILIES: FamilySpec[] = [
 ];
 
 const CORE_CHANNELS: ChannelSpec[] = [
-  { id: 'chn_fake', label: 'Fake (in-process)', adapterType: 'fake', baseUrl: null, secretRef: null, cliBinary: null, enabled: true, priority: 0, capabilities: caps({ text: true, streaming: true, usage: true }), vendorMetadata: { fake: { mode: 'echo' } } },
+  { id: 'chn_fake', label: 'Fake (in-process)', adapterType: 'fake', baseUrl: null, secretRef: null, cliBinary: null, enabled: true, priority: 0, capabilities: caps({ text: true, streaming: true, usage: true }), vendorMetadata: { fake: { mode: 'demo' } } },
   { id: 'chn_manual', label: 'Manual Web Import', adapterType: 'manual', baseUrl: null, secretRef: null, cliBinary: null, enabled: true, priority: 100, capabilities: caps({ text: true, images: true }) },
 ];
 

@@ -8,7 +8,7 @@ import { caps } from './seed-types.ts';
 import { matchesV1Routes } from './seed-upgrade.ts';
 
 const SEED_FLAG = 'seededVersion';
-const SEED_VERSION = 2;
+const SEED_VERSION = 3;
 
 /**
  * Seeds a usable default configuration. A fresh database gets the full catalog;
@@ -56,6 +56,14 @@ export class SeedService {
       for (const m of MODELS) if (!repos.models.get(m.id)) repos.models.save(this.toModel(m, now));
       for (const c of CHANNELS) if (!repos.channels.get(c.id)) repos.channels.save(this.toChannel(c, now));
 
+      // v3: the demo channel used to parrot the prompt (echo); switch untouched
+      // installs to the readable canned demo reply.
+      const fake = repos.channels.get('chn_fake');
+      const fakeBehavior = fake?.vendorMetadata['fake'] as { mode?: string } | undefined;
+      if (fake && fakeBehavior && fakeBehavior.mode === 'echo' && Object.keys(fakeBehavior).length === 1) {
+        repos.channels.save({ ...fake, vendorMetadata: { ...fake.vendorMetadata, fake: { mode: 'demo' } }, updatedAt: now });
+      }
+
       const insertedExperts = new Set<string>();
       for (const e of EXPERTS) {
         const stored = repos.experts.get(e.id);
@@ -100,6 +108,8 @@ export class SeedService {
       costTier: m.costTier,
       inputPricePerMToken: m.inputPricePerMToken ?? null,
       outputPricePerMToken: m.outputPricePerMToken ?? null,
+      reasoningEffort: null,
+      extraParams: {},
       enabled: m.enabled ?? true,
       createdAt: now,
       updatedAt: now,

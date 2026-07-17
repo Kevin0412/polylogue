@@ -53,6 +53,8 @@ describe('model repositories', () => {
       providerModelId: 'claude-sonnet-5',
       capabilities: ['text', 'streaming', 'usage'],
       contextLimit: 200000,
+      reasoningEffort: 'high',
+      extraParams: { enable_thinking: true },
       outputLimit: 8192,
       vision: true,
       streaming: true,

@@ -29,6 +29,10 @@ describe('seed catalog', () => {
       const ids = list.map((x: { id: string }) => x.id);
       expect(new Set(ids).size).toBe(ids.length);
     }
+
+    // The demo channel answers with a canned reply, never a prompt echo.
+    const fake = rt.repos.channels.get('chn_fake');
+    expect((fake?.vendorMetadata['fake'] as { mode?: string })?.mode).toBe('demo');
   });
 
   it('every route references a real channel and model, and every API expert can fall back to manual', () => {
@@ -89,17 +93,18 @@ describe('seed upgrade from v1', () => {
       id, label: id, familyId, providerModelId: id, capabilities: ['text'],
       contextLimit: 128000, outputLimit: 8192, vision: false, streaming: false, reasoning: false,
       costTier: 'free', inputPricePerMToken: null, outputPricePerMToken: null,
+      reasoningEffort: null, extraParams: {},
       enabled: true, createdAt: now, updatedAt: now,
     };
     rt.repos.models.save(model);
   }
 
-  function saveChannel(rt: TestRuntime, id: string, label: string): void {
+  function saveChannel(rt: TestRuntime, id: string, label: string, vendorMetadata: Record<string, unknown> = {}): void {
     const now = rt.clock.now();
     const channel: ChannelInstance = {
-      id, label, adapterType: id === 'chn_manual' ? 'manual' : 'openai_compatible',
+      id, label, adapterType: id === 'chn_manual' ? 'manual' : id === 'chn_fake' ? 'fake' : 'openai_compatible',
       baseUrl: null, secretRef: null, cliBinary: null, cliArgs: [], enabled: true, priority: 1,
-      capabilities: emptyChannelCapabilities(), vendorMetadata: {}, readiness: unknownReadiness(),
+      capabilities: emptyChannelCapabilities(), vendorMetadata, readiness: unknownReadiness(),
       createdAt: now, updatedAt: now,
     };
     rt.repos.channels.save(channel);
@@ -127,6 +132,7 @@ describe('seed upgrade from v1', () => {
     saveModel(rt, 'mdl_kimi_custom', 'fam_kimi');
     saveChannel(rt, 'chn_manual', 'Manual Web Import');
     saveChannel(rt, 'chn_deepseek', 'My renamed DeepSeek');
+    saveChannel(rt, 'chn_fake', 'Fake (in-process)', { fake: { mode: 'echo' } });
     saveExpert(rt, 'exp_qwen', 'fam_qwen', [['chn_manual', 'mdl_qwen_web']]);
     saveExpert(rt, 'exp_kimi', 'fam_kimi', [['chn_manual', 'mdl_kimi_custom']]); // user-edited
     const now = rt.clock.now();
@@ -162,6 +168,10 @@ describe('seed upgrade from v1', () => {
 
     // Existing rows are not overwritten; new vendors appear.
     expect(rt.repos.channels.get('chn_deepseek')?.label).toBe('My renamed DeepSeek');
+
+    // The one deliberate v3 fixup: an untouched echo demo channel becomes 'demo'.
+    const fake = rt.repos.channels.get('chn_fake');
+    expect((fake?.vendorMetadata['fake'] as { mode?: string })?.mode).toBe('demo');
     expect(rt.repos.channels.get('chn_qianfan')).not.toBeNull();
     expect(rt.repos.experts.get('exp_ernie')).not.toBeNull();
     expect(rt.repos.experts.get('exp_grok')).not.toBeNull();

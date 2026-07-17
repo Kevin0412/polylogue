@@ -54,9 +54,12 @@ const summary = computed(() =>
 async function summarize(): Promise<void> {
   summarizing.value = true;
   try {
-    await store.run(() => api.comparison(props.detail.consultation.id));
+    await api.comparison(props.detail.consultation.id);
+  } catch (err) {
+    store.error = err instanceof Error ? err.message : String(err);
   } finally {
     summarizing.value = false;
+    store.refresh();
   }
 }
 
@@ -88,7 +91,7 @@ function copy(text: string): void {
           </option>
         </select>
         <span class="grow"></span>
-        <button v-if="isLatestRound" class="small" :disabled="summarizing || store.busy" @click="summarize">
+        <button v-if="isLatestRound" class="small" :disabled="summarizing" @click="summarize">
           {{ summarizing ? '总结中…' : '总结这些回答' }}
         </button>
       </div>

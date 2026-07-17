@@ -3,9 +3,10 @@ import { computed, ref } from 'vue';
 import { useConfigStore } from '../stores/config.ts';
 import { api } from '../api/client.ts';
 
-const props = defineProps<{ modelValue: string[]; title?: string }>();
+const props = defineProps<{ modelValue: string[]; title?: string; locked?: string[] }>();
 const emit = defineEmits<{ 'update:modelValue': [string[]]; close: [] }>();
 const config = useConfigStore();
+const lockedSet = computed(() => new Set(props.locked ?? []));
 
 const query = ref('');
 const setName = ref('');
@@ -37,16 +38,18 @@ const groups = computed(() => {
 const sets = computed(() => config.bundle?.expertSets ?? []);
 
 function toggle(id: string): void {
+  if (lockedSet.value.has(id)) return; // already in the conversation — removal is not supported
   const next = new Set(selected.value);
   if (next.has(id)) next.delete(id);
   else next.add(id);
   emit('update:modelValue', [...next]);
 }
 function applySet(ids: string[]): void {
-  emit('update:modelValue', ids.filter((id) => config.enabledExperts.some((e) => e.id === id)));
+  const valid = ids.filter((id) => config.enabledExperts.some((e) => e.id === id));
+  emit('update:modelValue', [...new Set([...props.locked ?? [], ...valid])]);
 }
 function clear(): void {
-  emit('update:modelValue', []);
+  emit('update:modelValue', [...(props.locked ?? [])]);
 }
 function selectAllShown(): void {
   emit('update:modelValue', [...new Set([...props.modelValue, ...filtered.value.map((e) => e.id)])]);
@@ -100,8 +103,10 @@ async function saveAsSet(): Promise<void> {
           :key="expert.id"
           class="chip"
           :class="{ on: selected.has(expert.id) }"
+          :style="lockedSet.has(expert.id) ? 'opacity:.6;cursor:default' : ''"
+          :title="lockedSet.has(expert.id) ? '已在对话中' : ''"
           @click="toggle(expert.id)"
-        >{{ expert.label }}</span>
+        >{{ expert.label }}{{ lockedSet.has(expert.id) ? ' ✓' : '' }}</span>
       </div>
     </div>
 

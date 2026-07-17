@@ -1,5 +1,5 @@
 import { newId, NotFoundError, pickDefined, ValidationError } from '@polylogue/shared';
-import type { Capability, CostTier, ModelFamily, ModelOrigin, ModelProfile } from '@polylogue/domain';
+import type { Capability, CostTier, ModelFamily, ModelOrigin, ModelProfile, ReasoningEffort } from '@polylogue/domain';
 import type { AppDeps } from '../deps.ts';
 
 export interface FamilyInput {
@@ -22,6 +22,8 @@ export interface ModelInput {
   costTier?: CostTier;
   inputPricePerMToken?: number | null;
   outputPricePerMToken?: number | null;
+  reasoningEffort?: ReasoningEffort | null;
+  extraParams?: Record<string, unknown>;
   enabled?: boolean;
 }
 
@@ -92,6 +94,8 @@ export class ModelCatalogService {
       costTier: input.costTier ?? 'standard',
       inputPricePerMToken: input.inputPricePerMToken ?? null,
       outputPricePerMToken: input.outputPricePerMToken ?? null,
+      reasoningEffort: input.reasoningEffort ?? null,
+      extraParams: input.extraParams ?? {},
       enabled: input.enabled ?? true,
       createdAt: now,
       updatedAt: now,

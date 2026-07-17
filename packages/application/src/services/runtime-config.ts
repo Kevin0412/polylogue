@@ -11,6 +11,8 @@ export function toModelSpec(model: ModelProfile): ModelRuntimeSpec {
     costTier: model.costTier,
     inputPricePerMToken: model.inputPricePerMToken,
     outputPricePerMToken: model.outputPricePerMToken,
+    reasoningEffort: model.reasoningEffort,
+    extraParams: model.extraParams,
   };
 }
 

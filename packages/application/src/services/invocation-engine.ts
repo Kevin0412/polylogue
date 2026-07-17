@@ -207,6 +207,7 @@ export class InvocationEngine {
         stream: streamable,
         timeoutMs: general.defaultTimeoutMs,
         providerSessionId: session,
+        expertSeed: dispatch.expertId,
         onChunk: streamable ? onChunk : undefined,
         signal: controller.signal,
       };

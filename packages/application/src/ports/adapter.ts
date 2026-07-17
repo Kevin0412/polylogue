@@ -43,6 +43,10 @@ export interface ModelRuntimeSpec {
   costTier: CostTier;
   inputPricePerMToken: number | null;
   outputPricePerMToken: number | null;
+  /** Thinking depth for reasoning-capable models; adapters map it to their vendor's knob. */
+  reasoningEffort: 'low' | 'medium' | 'high' | null;
+  /** Vendor-specific request-body extras, merged last (openai_compatible only). */
+  extraParams: Record<string, unknown>;
 }
 
 export interface AdapterRequest {
@@ -54,6 +58,8 @@ export interface AdapterRequest {
   timeoutMs?: number;
   /** Provider session id to resume, if the channel supports it. */
   providerSessionId?: string | null;
+  /** Stable per-seat seed (the expert id); lets deterministic adapters vary output per expert. */
+  expertSeed?: string;
   onChunk?: (delta: string) => void;
   signal?: AbortSignal;
 }

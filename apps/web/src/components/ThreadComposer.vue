@@ -67,6 +67,13 @@ async function addFiles(event: Event): Promise<void> {
   input.value = '';
 }
 
+/** IME-safe Enter: confirming a Chinese composition must never fire a send. */
+function onEnter(event: KeyboardEvent): void {
+  if (event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  send();
+}
+
 function send(): void {
   if (!canSend.value) return;
   const id = props.detail.consultation.id;
@@ -78,6 +85,7 @@ function send(): void {
     const dispatches = targets.value.map((expertId) => ({ expertId, prompt: specialized.value[expertId] }));
     store.send(() => api.manualRound(id, { strategy: 'specialized', dispatches }));
     specialized.value = {};
+    perExpert.value = false;
   } else if (targets.value.length === 1) {
     const target = targets.value[0]!;
     store.noteOutgoing(id, message, [target]);
@@ -121,7 +129,7 @@ function send(): void {
           v-model="text"
           :placeholder="isCoordinator ? '向协调者提问…' : '继续提问…（Enter 发送，Shift+Enter 换行）'"
           rows="2"
-          @keydown.enter.exact.prevent="send"
+          @keydown.enter.exact="onEnter"
         />
         <div class="composer-foot">
           <label class="button-like small" style="border: none; background: transparent; color: var(--muted)">

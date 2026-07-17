@@ -20,6 +20,8 @@ export interface Model {
   costTier: string;
   inputPricePerMToken: number | null;
   outputPricePerMToken: number | null;
+  reasoningEffort: 'low' | 'medium' | 'high' | null;
+  extraParams: Record<string, unknown>;
   enabled: boolean;
 }
 
@@ -191,6 +193,7 @@ export interface Artifact {
   title: string | null;
   structuredResult: unknown;
   rawResult: string;
+  generatorModelId?: string | null;
   createdAt: string;
 }
 

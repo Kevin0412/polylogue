@@ -4,6 +4,7 @@ import type {
   CostTier,
   ModelOrigin,
   ReadinessStatus,
+  ReasoningEffort,
 } from './enums.ts';
 
 /** A model/product family, used for GUI grouping and diversity constraints. */
@@ -30,6 +31,10 @@ export interface ModelProfile {
   costTier: CostTier;
   inputPricePerMToken: number | null;
   outputPricePerMToken: number | null;
+  /** Thinking depth sent as `reasoning_effort` on OpenAI-compatible channels; null = vendor default. */
+  reasoningEffort: ReasoningEffort | null;
+  /** Extra JSON merged into the request body (vendor-specific knobs like enable_thinking / thinking_budget). */
+  extraParams: Record<string, unknown>;
   enabled: boolean;
   createdAt: string;
   updatedAt: string;

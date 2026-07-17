@@ -62,6 +62,8 @@ export class OpenAICompatibleAdapter implements ChannelAdapter {
       stream,
     };
     if (stream) body.stream_options = { include_usage: true };
+    if (model.reasoningEffort) body.reasoning_effort = model.reasoningEffort;
+    Object.assign(body, model.extraParams ?? {});
 
     let res: Response;
     try {

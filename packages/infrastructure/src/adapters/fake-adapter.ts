@@ -14,7 +14,7 @@ import { AdapterInvocationError } from '@polylogue/application';
  * persistence + routing path while still controlling outcomes deterministically.
  */
 export interface FakeBehavior {
-  mode?: 'echo' | 'fixed' | 'error' | 'manual';
+  mode?: 'echo' | 'fixed' | 'error' | 'manual' | 'demo';
   text?: string;
   errorClass?: ErrorClass;
   errorMessage?: string;
@@ -60,6 +60,45 @@ function lastUserContent(request: AdapterRequest): string {
   return request.messages.at(-1)?.content ?? '';
 }
 
+/** First non-empty line of the user's actual question, without the context wrapper. */
+function extractQuestion(userText: string): string {
+  const marker = userText.lastIndexOf('## User request');
+  const body = marker >= 0 ? userText.slice(marker + '## User request'.length) : userText;
+  const line = body.split('\n').map((item) => item.trim()).find((item) => item.length > 0) ?? '';
+  return line.length > 60 ? `${line.slice(0, 60)}…` : line;
+}
+
+function hashCode(text: string): number {
+  let hash = 0;
+  for (const ch of text) hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  return hash;
+}
+
+/**
+ * A readable, honest demo answer: structured like a real reply, varies per expert
+ * seat, and says outright that it is canned — it never parrots the prompt back.
+ */
+function demoReply(seed: string, userText: string): string {
+  const question = extractQuestion(userText);
+  const stances = [
+    ['先给结论', '**结论**：材料能支撑一个有限但明确的判断。', ['论点与证据的对应关系基本成立', '关键词的重复出现构成结构线索', '结尾的转折值得单独展开']],
+    ['分层拆解', '**框架**：把问题拆成表层现象与深层动因两层来看。', ['表层：叙述节奏与意象选择', '深层：真正的立场藏在省略之处', '两层之间存在一处明显张力']],
+    ['质疑前提', '**保留意见**：问题本身预设了一个未经验证的前提。', ['该前提需要材料之外的证据支撑', '现有材料至少允许一种相反读法', '建议下一轮聚焦分歧点定向追问']],
+  ] as const;
+  const [title, lead, points] = stances[hashCode(seed) % stances.length]!;
+  return [
+    `### ${title}`,
+    '',
+    question ? `就「${question}」而言：` : '就本轮问题而言：',
+    '',
+    lead,
+    '',
+    ...points.map((point, index) => `${index + 1}. ${point}`),
+    '',
+    '> 这是演示专家的固定式回答，仅用于体验界面；接入真实渠道后，这里是模型的真实回复。',
+  ].join('\n');
+}
+
 /** A deterministic in-process adapter used for development and the bulk of tests. */
 export class FakeChannelAdapter implements ChannelAdapter {
   readonly type = 'fake' as const;
@@ -98,6 +137,8 @@ export class FakeChannelAdapter implements ChannelAdapter {
       text = match ? match[1] : `[${request.model.providerModelId}] ${userText}`.trim();
     } else if (behavior.mode === 'fixed' && behavior.text != null) {
       text = behavior.text;
+    } else if (behavior.mode === 'demo') {
+      text = demoReply(request.expertSeed ?? request.channel.channelId, userText);
     } else {
       text = `[${request.model.providerModelId}] ${userText}`.trim();
     }

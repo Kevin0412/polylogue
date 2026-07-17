@@ -13,6 +13,7 @@ export type {
   ErrorClass,
   ReadinessStatus,
   ModelOrigin,
+  ReasoningEffort,
   ArtifactType,
   ArtifactSourceType,
 } from './enums.ts';

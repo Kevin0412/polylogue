@@ -109,7 +109,7 @@ async function closeAdd(): Promise<void> {
             <span class="row" style="flex-wrap: nowrap">
               <span class="badge info">{{ modeLabel(detail.consultation.interactionMode) }}</span>
               <button class="small" @click="openCompare()">比较回答</button>
-              <button class="small ghost" @click="moreOpen = true">⋯ 工具</button>
+              <button class="small" @click="moreOpen = true">总结分析</button>
             </span>
           </div>
           <ExpertTabs :detail="detail" :active-id="activeId" @select="select" @add="openAdd" />
@@ -128,6 +128,6 @@ async function closeAdd(): Promise<void> {
 
     <CompareDrawer v-if="compareOpen && detail" :detail="detail" :preselect="comparePreselect" :round="compareRound" @close="compareOpen = false" @open="jumpToThread" />
     <MoreDrawer v-if="moreOpen && detail" :detail="detail" @close="moreOpen = false" />
-    <ModelPicker v-if="addOpen" v-model="addSelection" title="添加模型到本对话" @close="closeAdd" />
+    <ModelPicker v-if="addOpen" v-model="addSelection" title="添加模型到本对话" :locked="memberIds" @close="closeAdd" />
   </div>
 </template>

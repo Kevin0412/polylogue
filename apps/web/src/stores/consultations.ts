@@ -24,6 +24,8 @@ export const useConsultationsStore = defineStore('consultations', () => {
 
   async function open(id: string): Promise<void> {
     detail.value = await api.getConsultation(id);
+    // Keep the sidebar in sync — a consultation created seconds ago is not in the list yet.
+    if (!list.value.some((c) => c.id === id)) void loadList();
     unsubscribe?.();
     unsubscribe = subscribeEvents(id, () => scheduleReload(id));
     // A round fired right before subscribing (e.g. straight from the home page)
@@ -42,7 +44,14 @@ export const useConsultationsStore = defineStore('consultations', () => {
     if (reloadTimer) clearTimeout(reloadTimer);
     reloadTimer = setTimeout(() => {
       void api.getConsultation(id).then((d) => (detail.value = d));
+      void loadList(); // titles/ordering follow activity
     }, 250);
+  }
+
+  /** Public nudge: refresh the open consultation (and list) soon. */
+  function refresh(): void {
+    if (detail.value) scheduleReload(detail.value.consultation.id);
+    else void loadList();
   }
 
   async function run(action: () => Promise<unknown>): Promise<void> {
@@ -74,5 +83,5 @@ export const useConsultationsStore = defineStore('consultations', () => {
       });
   }
 
-  return { list, detail, busy, error, outgoing, noteOutgoing, loadList, open, close, run, send };
+  return { list, detail, busy, error, outgoing, noteOutgoing, loadList, open, close, run, send, refresh };
 });

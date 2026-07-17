@@ -72,6 +72,8 @@ interface ModelRow {
   cost_tier: string;
   input_price: number | null;
   output_price: number | null;
+  reasoning_effort: string | null;
+  extra_params: string | null;
   enabled: number;
   created_at: string;
   updated_at: string;
@@ -92,6 +94,8 @@ function toModel(row: ModelRow): ModelProfile {
     costTier: row.cost_tier as CostTier,
     inputPricePerMToken: orNull(row.input_price ?? undefined),
     outputPricePerMToken: orNull(row.output_price ?? undefined),
+    reasoningEffort: (row.reasoning_effort as ModelProfile['reasoningEffort']) ?? null,
+    extraParams: parseJson<Record<string, unknown>>(row.extra_params ?? '{}', {}),
     enabled: toBool(row.enabled),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -119,11 +123,11 @@ export class SqliteModelProfileRepository implements ModelProfileRepository {
         `INSERT INTO model_profiles (
            id, label, family_id, provider_model_id, capabilities, context_limit,
            output_limit, vision, streaming, reasoning, cost_tier, input_price,
-           output_price, enabled, created_at, updated_at
+           output_price, reasoning_effort, extra_params, enabled, created_at, updated_at
          ) VALUES (
            @id, @label, @familyId, @providerModelId, @capabilities, @contextLimit,
            @outputLimit, @vision, @streaming, @reasoning, @costTier, @inputPrice,
-           @outputPrice, @enabled, @createdAt, @updatedAt
+           @outputPrice, @reasoningEffort, @extraParams, @enabled, @createdAt, @updatedAt
          )
          ON CONFLICT(id) DO UPDATE SET
            label = excluded.label, family_id = excluded.family_id,
@@ -132,6 +136,7 @@ export class SqliteModelProfileRepository implements ModelProfileRepository {
            vision = excluded.vision, streaming = excluded.streaming,
            reasoning = excluded.reasoning, cost_tier = excluded.cost_tier,
            input_price = excluded.input_price, output_price = excluded.output_price,
+           reasoning_effort = excluded.reasoning_effort, extra_params = excluded.extra_params,
            enabled = excluded.enabled, updated_at = excluded.updated_at`,
       )
       .run({
@@ -148,6 +153,8 @@ export class SqliteModelProfileRepository implements ModelProfileRepository {
         costTier: model.costTier,
         inputPrice: model.inputPricePerMToken,
         outputPrice: model.outputPricePerMToken,
+        reasoningEffort: model.reasoningEffort,
+        extraParams: stringifyJson(model.extraParams ?? {}),
         enabled: fromBool(model.enabled),
         createdAt: model.createdAt,
         updatedAt: model.updatedAt,

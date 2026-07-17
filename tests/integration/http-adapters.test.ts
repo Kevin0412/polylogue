@@ -34,6 +34,25 @@ describe('OpenAICompatibleAdapter contract', () => {
     );
   });
 
+  it('sends reasoning effort and vendor extra params in the request body', async () => {
+    let captured: Record<string, unknown> = {};
+    await withServer(
+      (_req, res, body) => {
+        captured = JSON.parse(body) as Record<string, unknown>;
+        sendJson(res, 200, { choices: [{ message: { content: 'ok' } }] });
+      },
+      async (baseUrl) => {
+        const request = makeRequest(baseUrl, 'openai_compatible');
+        request.model = { ...request.model, reasoningEffort: 'high', extraParams: { enable_thinking: true, thinking_budget: 4096 } };
+        const result = await adapter.invoke(request);
+        expect(result.text).toBe('ok');
+      },
+    );
+    expect(captured.reasoning_effort).toBe('high');
+    expect(captured.enable_thinking).toBe(true);
+    expect(captured.thinking_budget).toBe(4096);
+  });
+
   it('streams deltas via onChunk', async () => {
     await withServer(
       (_req, res) => {

@@ -13,7 +13,7 @@ const openai = new OpenAICompatibleAdapter();
 function buildRequest(baseUrl: string, secretRef: string, model: string, stream: boolean, onChunk?: (d: string) => void): AdapterRequest {
   return {
     messages: [{ role: 'user', content: 'Reply with exactly one word: PONG' }],
-    model: { modelId: 'm', providerModelId: model, contextLimit: 65536, outputLimit: 64, capabilities: ['text'], costTier: 'low', inputPricePerMToken: null, outputPricePerMToken: null },
+    model: { modelId: 'm', providerModelId: model, contextLimit: 65536, outputLimit: 64, capabilities: ['text'], costTier: 'low', inputPricePerMToken: null, outputPricePerMToken: null, reasoningEffort: null, extraParams: {} },
     channel: {
       channelId: 'c',
       adapterType: 'openai_compatible' as AdapterType,

@@ -57,7 +57,7 @@ const sections = computed<Section[]>(() => {
     <details :open="open">
       <summary class="head">
         <span class="badge info">{{ artifactLabel(artifact.type) }}</span>
-        <span class="small muted">{{ new Date(artifact.createdAt).toLocaleString() }}</span>
+        <span class="small muted">{{ new Date(artifact.createdAt).toLocaleString() }}<template v-if="artifact.generatorModelId"> · 由 {{ config.modelLabel(artifact.generatorModelId) }} 生成</template></span>
       </summary>
       <div class="body">
         <template v-if="sections.length">

@@ -111,6 +111,8 @@ export function seedModel(
     costTier: overrides.costTier ?? 'standard',
     inputPricePerMToken: overrides.inputPricePerMToken ?? null,
     outputPricePerMToken: overrides.outputPricePerMToken ?? null,
+    reasoningEffort: null,
+    extraParams: {},
     enabled: overrides.enabled ?? true,
     createdAt: now,
     updatedAt: now,

@@ -17,6 +17,10 @@ interface Migration {
 const MIGRATIONS: Migration[] = [{
   id: '0001_init',
   up: [CONFIG_SCHEMA_SQL, CONSULTATION_SCHEMA_SQL, ANALYSIS_SCHEMA_SQL].join('\n'),
+}, {
+  id: '0002_model_reasoning',
+  up: `ALTER TABLE model_profiles ADD COLUMN reasoning_effort TEXT;
+ALTER TABLE model_profiles ADD COLUMN extra_params TEXT NOT NULL DEFAULT '{}';`,
 }];
 
 export function runMigrations(db: Db): string[] {

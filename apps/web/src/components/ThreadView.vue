@@ -11,7 +11,7 @@ const props = defineProps<{ detail: ConsultationDetail; activeId: string }>();
 const emit = defineEmits<{ compare: [string, string?] }>();
 const store = useConsultationsStore();
 const config = useConfigStore();
-const manualText = ref('');
+const manualText = ref<Record<string, string>>({});
 const openDetails = ref<Set<string>>(new Set());
 
 const branch = computed(() => props.detail.branches.find((b) => b.expert?.id === props.activeId) ?? null);
@@ -68,12 +68,13 @@ function act(view: DispatchView, fn: (id: string) => Promise<unknown>): void {
 }
 async function submitManual(view: DispatchView): Promise<void> {
   const roundId = view.dispatch.roundId;
+  const text = manualText.value[view.dispatch.id] ?? '';
   const isLastPending = props.detail.pendingManual.filter((d) => d.roundId === roundId).length <= 1;
-  await store.run(() => api.manualReply(view.dispatch.id, manualText.value));
+  await store.run(() => api.manualReply(view.dispatch.id, text));
   if (view.dispatch.generatedBy === 'internal_coordinator' && isLastPending) {
     store.send(() => api.resynthesize(view.dispatch.consultationId, roundId));
   }
-  manualText.value = '';
+  manualText.value = { ...manualText.value, [view.dispatch.id]: '' };
 }
 async function skipManual(view: DispatchView): Promise<void> {
   const latest = view.invocations.at(-1);
@@ -186,9 +187,9 @@ const pendingText = computed(() => {
         <div class="row" style="margin-top: 6px">
           <button class="ghost small" @click="copy(promptOf(view))">复制提示词</button>
         </div>
-        <textarea v-model="manualText" placeholder="粘贴模型的回答…" rows="3" style="margin-top: 6px" />
+        <textarea v-model="manualText[view.dispatch.id]" placeholder="粘贴模型的回答…" rows="3" style="margin-top: 6px" />
         <div class="row" style="margin-top: 6px">
-          <button class="primary small" :disabled="!manualText" @click="submitManual(view)">保存回复</button>
+          <button class="primary small" :disabled="!manualText[view.dispatch.id]" @click="submitManual(view)">保存回复</button>
           <button class="ghost small" @click="skipManual(view)">跳过</button>
         </div>
       </template>

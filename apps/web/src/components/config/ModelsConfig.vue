@@ -23,8 +23,11 @@ const capabilityKeys = ['text', 'images', 'streaming', 'usage', 'reasoning', 'sy
 const form = reactive({
   label: '', familyId: '', providerModelId: '', contextLimit: 128000, outputLimit: 8192, costTier: 'standard',
   inputPricePerMToken: null as number | null, outputPricePerMToken: null as number | null,
+  reasoningEffort: '' as '' | 'low' | 'medium' | 'high',
+  extraParamsText: '',
   capabilities: { text: true, images: false, streaming: true, usage: true, reasoning: false, system_role: true, tool_calling: false } as Record<string, boolean>,
 });
+const formError = ref('');
 
 async function reload(fn: () => Promise<unknown>): Promise<void> {
   await fn();
@@ -34,16 +37,29 @@ const toggle = (m: Model) => reload(() => api.updateModel(m.id, { enabled: !m.en
 const clone = (m: Model) => reload(() => api.cloneModel(m.id));
 const del = (m: Model) => reload(() => api.deleteModel(m.id));
 async function create(): Promise<void> {
+  formError.value = '';
+  let extraParams: Record<string, unknown> = {};
+  if (form.extraParamsText.trim()) {
+    try {
+      extraParams = JSON.parse(form.extraParamsText) as Record<string, unknown>;
+    } catch {
+      formError.value = '高级参数不是合法 JSON';
+      return;
+    }
+  }
   const capabilities = capabilityKeys.filter((key) => form.capabilities[key]);
   const input = {
     label: form.label, familyId: form.familyId, providerModelId: form.providerModelId, capabilities,
     contextLimit: form.contextLimit, outputLimit: form.outputLimit, costTier: form.costTier,
     inputPricePerMToken: form.inputPricePerMToken, outputPricePerMToken: form.outputPricePerMToken,
+    reasoningEffort: form.reasoningEffort || null,
+    extraParams,
   };
   await reload(() => editingId.value ? api.updateModel(editingId.value, input as Partial<Model>) : api.createModel(input as Partial<Model>));
   adding.value = false;
   editingId.value = null;
   form.label = '';
+  form.extraParamsText = '';
 }
 function edit(model: Model): void {
   editingId.value = model.id;
@@ -52,6 +68,8 @@ function edit(model: Model): void {
     label: model.label, familyId: model.familyId, providerModelId: model.providerModelId,
     contextLimit: model.contextLimit, outputLimit: model.outputLimit, costTier: model.costTier,
     inputPricePerMToken: model.inputPricePerMToken, outputPricePerMToken: model.outputPricePerMToken,
+    reasoningEffort: model.reasoningEffort ?? '',
+    extraParamsText: Object.keys(model.extraParams ?? {}).length ? JSON.stringify(model.extraParams) : '',
   });
   for (const key of capabilityKeys) form.capabilities[key] = model.capabilities.includes(key);
 }
@@ -100,7 +118,18 @@ async function createFamily(): Promise<void> {
     <div class="row">
       <div><label>输入价 $ / 百万 token</label><input type="number" min="0" step="0.01" v-model.number="form.inputPricePerMToken" /></div>
       <div><label>输出价 $ / 百万 token</label><input type="number" min="0" step="0.01" v-model.number="form.outputPricePerMToken" /></div>
+      <div><label>思考程度（reasoning_effort）</label>
+        <select v-model="form.reasoningEffort">
+          <option value="">跟随厂商默认</option>
+          <option value="low">低</option>
+          <option value="medium">中</option>
+          <option value="high">高</option>
+        </select>
+      </div>
     </div>
+    <label>厂商高级参数（JSON，原样并入请求体，例如 {"enable_thinking": true, "thinking_budget": 4096}）</label>
+    <input v-model="form.extraParamsText" class="mono" placeholder='{}' />
+    <div v-if="formError" class="err-text small" style="margin-top: 4px">{{ formError }}</div>
     <button class="primary small" style="margin-top: 8px" :disabled="!form.label || !form.familyId" @click="create">{{ editingId ? '保存模型' : '创建' }}</button>
   </div></template>
 

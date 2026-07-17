@@ -33,6 +33,9 @@ export const ALL_CAPABILITIES: readonly Capability[] = [
 
 export type CostTier = 'free' | 'low' | 'standard' | 'premium';
 
+/** Requested thinking depth for reasoning-capable models; null = vendor default. */
+export type ReasoningEffort = 'low' | 'medium' | 'high';
+
 /** How a completed invocation is billed — shown as a badge, never faked to $0. */
 export type CostType = 'subscription' | 'api' | 'free' | 'manual' | 'unknown';
 

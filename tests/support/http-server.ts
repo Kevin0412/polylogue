@@ -37,6 +37,8 @@ export function makeModelSpec(): ModelRuntimeSpec {
     costTier: 'standard',
     inputPricePerMToken: null,
     outputPricePerMToken: null,
+    reasoningEffort: null,
+    extraParams: {},
   };
 }
 
