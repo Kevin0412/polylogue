@@ -43,13 +43,14 @@ function readyExperts(): string[] {
 }
 
 function defaultSelection(): string[] {
+  const ready = readyExperts();
+  // Saved experts, but only the ones that still have a working key.
   try {
     const saved = JSON.parse(localStorage.getItem(LAST_EXPERTS_KEY) ?? '[]') as string[];
-    const valid = saved.filter((id) => config.enabledExperts.some((e) => e.id === id));
+    const valid = saved.filter((id) => ready.includes(id));
     if (valid.length > 0) return valid;
   } catch { /* first run */ }
-  const ready = readyExperts();
-  if (ready.length > 0) return ready.slice(0, 4);
+  if (ready.length > 0) return ready.slice(0, 6);
   const demo = config.bundle?.expertSets.find((s) => s.key === 'fake_demo');
   return demo?.expertIds ?? [];
 }

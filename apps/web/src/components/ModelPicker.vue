@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watchEffect } from 'vue';
 import { useConfigStore } from '../stores/config.ts';
 import { api } from '../api/client.ts';
 
@@ -11,14 +11,29 @@ const lockedSet = computed(() => new Set(props.locked ?? []));
 const query = ref('');
 const setName = ref('');
 const saving = ref(false);
+const usableOnly = ref(true);
+// If no expert has a key at all, show everyone — otherwise the picker is empty.
+watchEffect(() => { if (readyExpertIds.value.size === 0) usableOnly.value = false; });
 
 const selected = computed(() => new Set(props.modelValue));
 
+/** Experts whose first route hits an enabled channel with a present key. */
+const readyExpertIds = computed(() => {
+  const channels = new Map((config.bundle?.channels ?? []).map((c) => [c.id, c]));
+  return new Set(
+    config.enabledExperts
+      .filter((e) => e.routes.some((r) => channels.get(r.channelId)?.secretPresent === true))
+      .map((e) => e.id),
+  );
+});
+
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase();
-  return config.enabledExperts.filter((e) =>
+  let list = config.enabledExperts.filter((e) =>
     !q || e.label.toLowerCase().includes(q) || config.familyLabel(e.familyId).toLowerCase().includes(q) || e.tags.some((t) => t.toLowerCase().includes(q)),
   );
+  if (usableOnly.value) list = list.filter((e) => readyExpertIds.value.has(e.id));
+  return list;
 });
 
 const originLabel: Record<string, string> = { domestic: '国内', overseas: '海外', other: '演示 / 其他' };
@@ -80,6 +95,10 @@ async function saveAsSet(): Promise<void> {
       <button class="ghost" @click="emit('close')">完成</button>
     </div>
     <input v-model="query" placeholder="搜索模型 / 厂商 / 标签…" />
+    <div class="row small" style="margin: 6px 0">
+      <span class="chip" :class="{ on: usableOnly }" @click="usableOnly = !usableOnly">只看可用</span>
+      <span class="muted">{{ readyExpertIds.size }} 个可用 / {{ config.enabledExperts.length }} 个总计</span>
+    </div>
 
     <div class="picker-group">
       <div class="head-line">常用组合</div>
