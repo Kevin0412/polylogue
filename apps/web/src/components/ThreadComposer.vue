@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import type { ConsultationDetail } from '../api/types.ts';
 import { api } from '../api/client.ts';
 import { useConsultationsStore } from '../stores/consultations.ts';
+import { resizeImage } from '../ui/image-resize.ts';
 
 const props = defineProps<{ detail: ConsultationDetail; activeId: string }>();
 const store = useConsultationsStore();
@@ -54,17 +55,17 @@ async function addFiles(event: Event): Promise<void> {
   const files = [...(input.files ?? [])];
   for (const file of files) {
     const kind = file.type.startsWith('image/') ? 'image' : 'text';
-    const content = kind === 'text'
-      ? await file.text()
-      : await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result).split(',', 2)[1] ?? '');
-          reader.onerror = () => reject(reader.error ?? new Error('读取失败'));
-          reader.readAsDataURL(file);
-        });
-    await store.run(() => api.createAttachment(props.detail.consultation.id, {
-      kind, name: file.name, mimeType: file.type || null, content, byteSize: file.size,
-    }));
+    if (kind === 'image') {
+      const resized = await resizeImage(file);
+      await store.run(() => api.createAttachment(props.detail.consultation.id, {
+        kind, name: file.name, mimeType: resized.mimeType, content: resized.content, byteSize: resized.byteSize,
+      }));
+    } else {
+      const content = await file.text();
+      await store.run(() => api.createAttachment(props.detail.consultation.id, {
+        kind, name: file.name, mimeType: file.type || null, content, byteSize: file.size,
+      }));
+    }
     attachedCount.value++;
   }
   input.value = '';

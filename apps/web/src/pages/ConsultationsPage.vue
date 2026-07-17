@@ -6,6 +6,7 @@ import { useConfigStore } from '../stores/config.ts';
 import { useConsultationsStore } from '../stores/consultations.ts';
 import ConsultationList from '../components/ConsultationList.vue';
 import ModelPicker from '../components/ModelPicker.vue';
+import { resizeImage } from '../ui/image-resize.ts';
 
 const LAST_EXPERTS_KEY = 'polylogue.lastExperts';
 
@@ -69,15 +70,13 @@ async function addFiles(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement;
   for (const file of [...(input.files ?? [])]) {
     const kind = file.type.startsWith('image/') ? 'image' : 'text';
-    const content = kind === 'text'
-      ? await file.text()
-      : await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result).split(',', 2)[1] ?? '');
-          reader.onerror = () => reject(reader.error ?? new Error('读取失败'));
-          reader.readAsDataURL(file);
-        });
-    attachments.value = [...attachments.value, { kind, name: file.name, mimeType: file.type || null, content, byteSize: file.size }];
+    if (kind === 'image') {
+      const resized = await resizeImage(file);
+      attachments.value = [...attachments.value, { kind, name: file.name, mimeType: resized.mimeType, content: resized.content, byteSize: resized.byteSize }];
+    } else {
+      const content = await file.text();
+      attachments.value = [...attachments.value, { kind, name: file.name, mimeType: file.type || null, content, byteSize: file.size }];
+    }
   }
   input.value = '';
 }

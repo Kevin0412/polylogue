@@ -8,7 +8,7 @@ import { caps } from './seed-types.ts';
 import { matchesV1Routes } from './seed-upgrade.ts';
 
 const SEED_FLAG = 'seededVersion';
-const SEED_VERSION = 7;
+const SEED_VERSION = 8;
 
 /**
  * Seeds a usable default configuration. A fresh database gets the full catalog;
@@ -70,6 +70,12 @@ export class SeedService {
         if (ch && !ch.capabilities.images) {
           repos.channels.save({ ...ch, capabilities: { ...ch.capabilities, images: true }, updatedAt: now });
         }
+      }
+      // v8: correct a v6 upgrade bug — mdl_mimo_pro got images incorrectly. Also
+      // ensure the genuinely vision-capable models have images.
+      const pro = repos.models.get('mdl_mimo_pro');
+      if (pro && pro.capabilities.includes('images')) {
+        repos.models.save({ ...pro, capabilities: pro.capabilities.filter((c) => c !== 'images'), vision: false, updatedAt: now });
       }
       const imageModels = ['mdl_mimo',
         'mdl_sf_qwen36_27b', 'mdl_sf_qwen36_35b', 'mdl_sf_qwen35_397b', 'mdl_sf_qwen35_122b', 'mdl_sf_qwen35_35b', 'mdl_sf_qwen35_9b',
