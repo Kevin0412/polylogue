@@ -12,6 +12,7 @@ const scope = ref<'current' | 'all' | 'custom'>('current');
 const custom = ref<Set<string>>(new Set());
 const perExpert = ref(false);
 const specialized = ref<Record<string, string>>({});
+const attachedCount = ref(0); // files uploaded this session — counts toward sendable
 
 const experts = computed(() => props.detail.experts.filter((e) => e.expert).map((e) => ({ id: e.expert!.id, label: e.expert!.label })));
 const isCoordinator = computed(() => props.activeId === '__coordinator');
@@ -34,10 +35,11 @@ const targetText = computed(() => {
 });
 
 const canSend = computed(() => {
-  if (isCoordinator.value) return text.value.trim().length > 0;
+  const hasContent = text.value.trim().length > 0 || attachedCount.value > 0;
+  if (isCoordinator.value) return hasContent;
   if (targets.value.length === 0) return false;
   if (perExpert.value && targets.value.length > 1) return targets.value.every((id) => specialized.value[id]?.trim());
-  return text.value.trim().length > 0;
+  return hasContent;
 });
 
 function toggleCustom(id: string): void {
@@ -63,6 +65,7 @@ async function addFiles(event: Event): Promise<void> {
     await store.run(() => api.createAttachment(props.detail.consultation.id, {
       kind, name: file.name, mimeType: file.type || null, content, byteSize: file.size,
     }));
+    attachedCount.value++;
   }
   input.value = '';
 }

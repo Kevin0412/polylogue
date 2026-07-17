@@ -82,7 +82,7 @@ async function addFiles(event: Event): Promise<void> {
   input.value = '';
 }
 
-const canSend = computed(() => question.value.trim().length > 0 && selected.value.length > 0 && !sending.value);
+const canSend = computed(() => (question.value.trim().length > 0 || attachments.value.length > 0) && selected.value.length > 0 && !sending.value);
 
 async function send(): Promise<void> {
   if (!canSend.value) return;
