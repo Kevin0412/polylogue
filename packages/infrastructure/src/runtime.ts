@@ -11,6 +11,8 @@ import { EnvFileSecretResolver } from './adapters/secret-resolver.ts';
 export interface RuntimeConfig {
   dbPath: string;
   secretsFilePath?: string | null;
+  /** User-editable JSON with custom channels, models, families, and experts (insert-only). */
+  customConfigPath?: string | null;
   logLevel?: LogLevel;
   seed?: boolean;
   /** Override the logger (e.g. MCP passes a stderr/noop logger to keep stdout clean). */
@@ -45,7 +47,7 @@ export function createRuntime(config: RuntimeConfig): Runtime {
 
   const services = createServices({ repos, adapters, secrets, clock, logger, events });
 
-  if (config.seed !== false) services.seed.seedIfNeeded();
+  if (config.seed !== false) services.seed.seedIfNeeded(config.customConfigPath ?? null);
   const recovered = recoverInterrupted(repos, clock);
   if (recovered > 0) logger.warn('recovered interrupted invocations', { count: recovered });
 

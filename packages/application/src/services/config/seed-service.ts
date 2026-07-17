@@ -1,9 +1,11 @@
+import { existsSync, readFileSync } from 'node:fs';
 import type { ChannelInstance, ExpertProfile, ExpertSet, ModelProfile } from '@polylogue/domain';
 import { unknownReadiness } from '@polylogue/domain';
 import type { AppDeps } from '../deps.ts';
 import type { PromptTemplateService } from '../../prompts/prompt-service.ts';
 import type { SettingsService } from '../settings-service.ts';
 import { CHANNELS, EXPERTS, FAMILIES, MODELS, SETS } from './seed-data.ts';
+import type { ChannelSpec, ExpertSpec, FamilySpec, ModelSpec } from './seed-types.ts';
 import { caps } from './seed-types.ts';
 import { matchesV1Routes } from './seed-upgrade.ts';
 
@@ -24,14 +26,20 @@ export class SeedService {
     private readonly settings: SettingsService,
   ) {}
 
-  seedIfNeeded(): boolean {
+  seedIfNeeded(customConfigPath?: string | null): boolean {
     this.prompts.seedDefaults();
     this.settings.getAll(); // materialize defaults lazily
     const version = Number(this.deps.repos.settings.getRaw(SEED_FLAG) ?? 0);
-    if (version >= SEED_VERSION) return false;
+    if (version >= SEED_VERSION) {
+      // Even when no upgrade is needed, custom config is re-applied every start
+      // (idempotent — existing entries are left alone).
+      if (customConfigPath) this.loadCustomConfig(customConfigPath);
+      return false;
+    }
     if (version === 0) this.seedFresh();
     else this.upgradeAdditively();
     this.deps.repos.settings.setRaw(SEED_FLAG, SEED_VERSION);
+    if (customConfigPath) this.loadCustomConfig(customConfigPath);
     return true;
   }
 
@@ -189,6 +197,60 @@ export class SeedService {
       createdAt: now,
       updatedAt: now,
     };
+  }
+
+  /**
+   * Load user-maintained custom channels, models, families, and experts from a
+   * JSON file. Existing entries are never overwritten — this is insert-only.
+   */
+  private loadCustomConfig(path: string): void {
+    if (!existsSync(path)) return;
+    let data: { families?: FamilySpec[]; channels?: ChannelSpec[]; models?: ModelSpec[]; experts?: ExpertSpec[] };
+    try {
+      data = JSON.parse(readFileSync(path, 'utf8')) as typeof data;
+    } catch {
+      this.deps.logger.warn('failed to parse custom config', { path });
+      return;
+    }
+    const now = this.deps.clock.now();
+    const repos = this.deps.repos;
+    repos.transaction(() => {
+      for (const f of (data.families ?? [])) { if (!repos.families.get(f.id)) repos.families.save(f); }
+      for (const raw of (data.channels ?? [])) {
+        if (!repos.channels.get(raw.id)) {
+          const c: ChannelSpec = {
+            id: raw.id, label: raw.label, adapterType: raw.adapterType ?? 'openai_compatible',
+            baseUrl: raw.baseUrl ?? null, secretRef: raw.secretRef ?? null,
+            cliBinary: null, enabled: raw.enabled ?? true, priority: raw.priority ?? 50,
+            capabilities: caps({ text: true, streaming: true, usage: true, systemRole: true, ...raw.capabilities }),
+          };
+          repos.channels.save(this.toChannel(c, now));
+        }
+      }
+      for (const raw of (data.models ?? [])) {
+        if (!repos.models.get(raw.id)) {
+          const m: ModelSpec = {
+            id: raw.id, label: raw.label, familyId: raw.familyId, providerModelId: raw.providerModelId,
+            capabilities: raw.capabilities ?? ['text', 'streaming', 'usage', 'system_role'],
+            contextLimit: raw.contextLimit ?? 131072, outputLimit: raw.outputLimit ?? 16384,
+            costTier: raw.costTier ?? 'low',
+            inputPricePerMToken: raw.inputPricePerMToken, outputPricePerMToken: raw.outputPricePerMToken,
+          };
+          repos.models.save(this.toModel(m, now));
+        }
+      }
+      for (const raw of (data.experts ?? [])) {
+        if (!repos.experts.get(raw.id)) {
+          const e: ExpertSpec = {
+            id: raw.id, label: raw.label, familyId: raw.familyId, description: raw.description ?? '',
+            tags: raw.tags ?? [],
+            routes: (raw.routes ?? []).map((r: { channelId: string; modelId: string }) => ({ channelId: r.channelId, modelId: r.modelId })),
+          };
+          repos.experts.save(this.toExpert(e, now));
+        }
+      }
+    });
+    this.deps.logger.info('custom config loaded', { path });
   }
 
   private toSet(s: (typeof SETS)[number], now: string): ExpertSet {
