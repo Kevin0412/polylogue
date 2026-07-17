@@ -50,6 +50,7 @@ export class AnalysisService {
 
   async generateBranchDigests(consultationId: string): Promise<AnalysisArtifact[]> {
     this.requireConsultation(consultationId);
+    this.deps.repos.analysis.deleteByType(consultationId, 'branch_digest');
     const coord = this.modelFor(this.settings.getAnalysis().branchDigestModelId);
     const branches = this.deps.repos.branches
       .listByConsultation(consultationId)
@@ -84,6 +85,7 @@ export class AnalysisService {
 
   async generateComparison(consultationId: string): Promise<AnalysisArtifact[]> {
     this.requireConsultation(consultationId);
+    this.deps.repos.analysis.deleteByType(consultationId, 'cross_expert_analysis');
     const coord = this.modelFor(this.settings.getAnalysis().crossAnalysisModelId);
     const replies = this.latestReplies(consultationId);
     if (replies.length === 0) throw new ValidationError('No expert replies to compare yet');
@@ -150,6 +152,7 @@ export class AnalysisService {
 
   async generateHandoff(consultationId: string): Promise<AnalysisArtifact> {
     this.requireConsultation(consultationId);
+    this.deps.repos.analysis.deleteByType(consultationId, 'handoff_context');
     const coord = this.modelFor(this.settings.getAnalysis().handoffModelId);
     const findings = this.deps.repos.analysis
       .listByConsultation(consultationId)

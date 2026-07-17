@@ -138,6 +138,7 @@ export interface AnalysisRepository {
   listByConsultation(consultationId: string): AnalysisArtifact[];
   get(id: string): AnalysisArtifact | null;
   save(artifact: AnalysisArtifact, sources: ArtifactSource[]): void;
+  deleteByType(consultationId: string, type: string): void;
   listSources(artifactId: string): ArtifactSource[];
 }
 

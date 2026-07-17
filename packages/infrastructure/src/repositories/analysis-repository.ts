@@ -101,6 +101,19 @@ export class SqliteAnalysisRepository implements AnalysisRepository {
     tx();
   }
 
+  /** Remove all artifacts of a given type (and their sources) for a consultation. */
+  deleteByType(consultationId: string, type: string): void {
+    const tx = this.db.transaction(() => {
+      this.db
+        .prepare('DELETE FROM artifact_sources WHERE artifact_id IN (SELECT id FROM analysis_artifacts WHERE consultation_id = ? AND type = ?)')
+        .run(consultationId, type);
+      this.db
+        .prepare('DELETE FROM analysis_artifacts WHERE consultation_id = ? AND type = ?')
+        .run(consultationId, type);
+    });
+    tx();
+  }
+
   listSources(artifactId: string): ArtifactSource[] {
     return this.db
       .prepare('SELECT * FROM artifact_sources WHERE artifact_id = ?')
