@@ -81,38 +81,27 @@ watch(() => {
 
 const titleGenDone = ref(false);
 
-/** Extract a short label from the first assistant response. */
-function titleFromResponse(text: string): string | null {
-  const firstLine = text.trim().split('\n')[0] ?? '';
-  // Strip markdown formatting and common prefixes.
-  const clean = firstLine.replace(/^[*#>-]+\s*/, '').replace(/\*\*/g, '').trim();
-  return clean.length > 4 && clean.length < 40 ? clean : null;
-}
-
-// Replace placeholder titles with a snippet from the first real model response.
+// Once the first assistant response arrives, use an LLM to generate a proper title.
 watch(() => {
   if (!detail.value || titleGenDone.value) return null;
   for (const round of detail.value.rounds) {
     for (const dispatch of round.dispatches) {
-      if (dispatch.assistantMessage?.content?.trim()) {
-        return dispatch.assistantMessage.content;
-      }
+      if (dispatch.assistantMessage?.content?.trim()) return true;
     }
   }
   return null;
-}, async (content) => {
-  if (!content || !detail.value) return;
+}, async (ready) => {
+  if (!ready || !detail.value) return;
   titleGenDone.value = true;
   const current = detail.value.consultation.title;
-  // Only replace generic/placeholder-looking titles.
   if (current.length > 30 && !current.includes('附件') && current !== '未命名对话') return;
-  const label = titleFromResponse(content);
-  if (label) {
-    try {
-      await api.updateConsultation(detail.value.consultation.id, { title: label });
+  try {
+    const res = await api.post<{ title: string }>(`/consultations/${detail.value.consultation.id}/generate-title`);
+    if (res?.title && res.title !== current) {
+      detail.value.consultation.title = res.title;
       void store.loadList();
-    } catch { /* ok */ }
-  }
+    }
+  } catch { /* best effort */ }
 });
 
 function openCompare(preselect?: string, round?: string): void {

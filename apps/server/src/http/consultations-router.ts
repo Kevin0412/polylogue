@@ -80,6 +80,9 @@ export function createConsultationsRouter(services: Services): Router {
     const patch = z.object({ title: z.string().optional() }).parse(req.body);
     res.json(services.consultations.update(param(req, 'id'), patch));
   });
+  router.post('/:id/generate-title', asyncHandler(async (req, res) => {
+    res.json(await services.consultations.generateTitle(param(req, 'id')));
+  }));
   router.post('/:id/archive', (req, res) => res.json(services.consultations.archive(param(req, 'id'))));
 
   router.post('/:id/experts', (req, res) => {
