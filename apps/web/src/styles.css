@@ -212,7 +212,7 @@ label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px
 .compare-col { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 14px; background: var(--bg); }
 
 /* Home hero. */
-.hero { max-width: 800px; margin: 0 auto; padding: 24px 24px 32px; }
+.hero { padding: 24px 24px 32px; }
 .conversation { max-width: 800px; margin: 0 auto; padding: 20px 24px 32px; }
 .hero h2 { font-size: 20px; margin: 0 0 12px; }
 .hero textarea { min-height: 96px; font-size: 15px; }

@@ -135,7 +135,7 @@ async function send(): Promise<void> {
   <div class="layout">
     <div class="col-left"><ConsultationList /></div>
     <div class="col-center">
-      <div class="hero">
+      <div class="conversation" style="padding-top:24px">
         <h2>你想同时问这些模型什么？</h2>
         <textarea
           v-model="question"
