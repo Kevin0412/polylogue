@@ -64,11 +64,20 @@ export class SeedService {
         repos.channels.save({ ...fake, vendorMetadata: { ...fake.vendorMetadata, fake: { mode: 'demo' } }, updatedAt: now });
       }
 
-      // v5: enable images capability on channels that support it but were seeded without.
-      for (const chId of ['chn_deepseek', 'chn_siliconflow']) {
+      // v5-v6: enable images capability on channels and models that were seeded without.
+      for (const chId of ['chn_deepseek', 'chn_siliconflow', 'chn_mimo']) {
         const ch = repos.channels.get(chId);
         if (ch && !ch.capabilities.images) {
           repos.channels.save({ ...ch, capabilities: { ...ch.capabilities, images: true }, updatedAt: now });
+        }
+      }
+      const imageModels = ['mdl_mimo_pro', 'mdl_mimo',
+        'mdl_sf_qwen36_27b', 'mdl_sf_qwen36_35b', 'mdl_sf_qwen35_397b', 'mdl_sf_qwen35_122b', 'mdl_sf_qwen35_35b', 'mdl_sf_qwen35_9b',
+        'mdl_sf_kimi_k26'];
+      for (const modelId of imageModels) {
+        const m = repos.models.get(modelId);
+        if (m && !m.capabilities.includes('images')) {
+          repos.models.save({ ...m, capabilities: [...m.capabilities, 'images'], vision: true, updatedAt: now });
         }
       }
 

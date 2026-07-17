@@ -37,7 +37,7 @@ export const DOMESTIC_CHANNELS: ChannelSpec[] = [
   { id: 'chn_stepfun', label: 'StepFun API', adapterType: 'openai_compatible', baseUrl: 'https://api.stepfun.com/v1', secretRef: 'STEPFUN_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps({ images: true, reasoning: true }) },
   { id: 'chn_yi', label: '01.AI API (Yi)', adapterType: 'openai_compatible', baseUrl: 'https://api.lingyiwanwu.com/v1', secretRef: 'YI_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps({ toolCalling: false }) },
   { id: 'chn_baichuan', label: 'Baichuan API', adapterType: 'openai_compatible', baseUrl: 'https://api.baichuan-ai.com/v1', secretRef: 'BAICHUAN_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps() },
-  { id: 'chn_mimo', label: 'MiMo API (Xiaomi)', adapterType: 'openai_compatible', baseUrl: 'https://token-plan-cn.xiaomimimo.com/v1', secretRef: 'MIMO_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps({ toolCalling: false }) },
+  { id: 'chn_mimo', label: 'MiMo API (Xiaomi)', adapterType: 'openai_compatible', baseUrl: 'https://token-plan-cn.xiaomimimo.com/v1', secretRef: 'MIMO_API_KEY', cliBinary: null, enabled: true, priority: 2, capabilities: httpCaps({ images: true, toolCalling: false }) },
   { id: 'chn_siliconflow', label: 'SiliconFlow (aggregator)', adapterType: 'openai_compatible', baseUrl: 'https://api.siliconflow.cn/v1', secretRef: 'SILICONFLOW_API_KEY', cliBinary: null, enabled: true, priority: 5, capabilities: httpCaps({ images: true, reasoning: true }), vendorMetadata: { note: 'Open-weight models, org/model ids such as deepseek-ai/DeepSeek-V3 — clone a model with the SiliconFlow id to route here.' } },
 ];
 
@@ -62,17 +62,17 @@ export const DOMESTIC_MODELS: ModelSpec[] = [
   { id: 'mdl_step3', label: 'Step 3', familyId: 'fam_step', providerModelId: 'step-3', capabilities: [...TEXT, 'images', 'reasoning', 'tool_calling'], contextLimit: 64000, outputLimit: 16000, costTier: 'standard' },
   { id: 'mdl_yi_lightning', label: 'Yi Lightning', familyId: 'fam_yi', providerModelId: 'yi-lightning', capabilities: [...TEXT], contextLimit: 16000, outputLimit: 8000, costTier: 'low' },
   { id: 'mdl_baichuan4_turbo', label: 'Baichuan4 Turbo', familyId: 'fam_baichuan', providerModelId: 'Baichuan4-Turbo', capabilities: [...TEXT, 'tool_calling'], contextLimit: 32000, outputLimit: 8000, costTier: 'low' },
-  { id: 'mdl_mimo_pro', label: 'MiMo v2.5 Pro', familyId: 'fam_mimo', providerModelId: 'mimo-v2.5-pro', capabilities: [...TEXT], contextLimit: 128000, outputLimit: 16000, costTier: 'low' },
-  { id: 'mdl_mimo', label: 'MiMo v2.5', familyId: 'fam_mimo', providerModelId: 'mimo-v2.5', capabilities: [...TEXT], contextLimit: 128000, outputLimit: 16000, costTier: 'low' },
+  { id: 'mdl_mimo_pro', label: 'MiMo v2.5 Pro', familyId: 'fam_mimo', providerModelId: 'mimo-v2.5-pro', capabilities: [...TEXT, 'images'], contextLimit: 128000, outputLimit: 16000, costTier: 'low' },
+  { id: 'mdl_mimo', label: 'MiMo v2.5', familyId: 'fam_mimo', providerModelId: 'mimo-v2.5', capabilities: [...TEXT, 'images'], contextLimit: 128000, outputLimit: 16000, costTier: 'low' },
 
   // ── SiliconFlow-hosted models (channel chn_siliconflow) ──
   // Qwen series
-  { id: 'mdl_sf_qwen36_27b', label: 'Qwen3.6 27B (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.6-27B', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
-  { id: 'mdl_sf_qwen36_35b', label: 'Qwen3.6 35B MoE (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.6-35B-A3B', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
-  { id: 'mdl_sf_qwen35_397b', label: 'Qwen3.5 397B MoE (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.5-397B-A17B', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'standard', inputPricePerMToken: 0.55, outputPricePerMToken: 2.19 },
-  { id: 'mdl_sf_qwen35_122b', label: 'Qwen3.5 122B MoE (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.5-122B-A10B', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.28, outputPricePerMToken: 1.10 },
-  { id: 'mdl_sf_qwen35_35b', label: 'Qwen3.5 35B MoE (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.5-35B-A3B', capabilities: [...TEXT, 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
-  { id: 'mdl_sf_qwen35_9b', label: 'Qwen3.5 9B (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.5-9B', capabilities: [...TEXT], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.07, outputPricePerMToken: 0.28 },
+  { id: 'mdl_sf_qwen36_27b', label: 'Qwen3.6 27B (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.6-27B', capabilities: [...TEXT, 'images', 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
+  { id: 'mdl_sf_qwen36_35b', label: 'Qwen3.6 35B MoE (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.6-35B-A3B', capabilities: [...TEXT, 'images', 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
+  { id: 'mdl_sf_qwen35_397b', label: 'Qwen3.5 397B MoE (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.5-397B-A17B', capabilities: [...TEXT, 'images', 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'standard', inputPricePerMToken: 0.55, outputPricePerMToken: 2.19 },
+  { id: 'mdl_sf_qwen35_122b', label: 'Qwen3.5 122B MoE (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.5-122B-A10B', capabilities: [...TEXT, 'images', 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.28, outputPricePerMToken: 1.10 },
+  { id: 'mdl_sf_qwen35_35b', label: 'Qwen3.5 35B MoE (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.5-35B-A3B', capabilities: [...TEXT, 'images', 'reasoning'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
+  { id: 'mdl_sf_qwen35_9b', label: 'Qwen3.5 9B (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3.5-9B', capabilities: [...TEXT, 'images'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.07, outputPricePerMToken: 0.28 },
   { id: 'mdl_sf_qwen3_coder', label: 'Qwen3 Coder 30B (SF)', familyId: 'fam_qwen', providerModelId: 'Qwen/Qwen3-Coder-30B-A3B-Instruct', capabilities: [...TEXT, 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.14, outputPricePerMToken: 0.55 },
 
   // GLM series
@@ -80,7 +80,7 @@ export const DOMESTIC_MODELS: ModelSpec[] = [
   { id: 'mdl_sf_glm45_air', label: 'GLM-4.5 Air (SF)', familyId: 'fam_glm', providerModelId: 'zai-org/GLM-4.5-Air', capabilities: [...TEXT, 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'low', inputPricePerMToken: 0.07, outputPricePerMToken: 0.28 },
 
   // Kimi / Moonshot
-  { id: 'mdl_sf_kimi_k26', label: 'Kimi K2.6 (SF)', familyId: 'fam_kimi', providerModelId: 'Pro/moonshotai/Kimi-K2.6', capabilities: [...TEXT, 'reasoning', 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'standard', inputPricePerMToken: 0.55, outputPricePerMToken: 2.19 },
+  { id: 'mdl_sf_kimi_k26', label: 'Kimi K2.6 (SF)', familyId: 'fam_kimi', providerModelId: 'Pro/moonshotai/Kimi-K2.6', capabilities: [...TEXT, 'images', 'reasoning', 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'standard', inputPricePerMToken: 0.55, outputPricePerMToken: 2.19 },
   { id: 'mdl_sf_kimi_k27_code', label: 'Kimi K2.7 Code (SF)', familyId: 'fam_kimi', providerModelId: 'moonshotai/Kimi-K2.7-Code', capabilities: [...TEXT, 'tool_calling'], contextLimit: 131072, outputLimit: 16384, costTier: 'standard', inputPricePerMToken: 0.55, outputPricePerMToken: 2.19 },
 
   // MiniMax
