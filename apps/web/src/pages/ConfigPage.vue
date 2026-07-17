@@ -11,6 +11,8 @@ const busy = ref('');
 const keyValue = ref<Record<string, string>>({});
 const error = ref('');
 const showAdvanced = ref(false);
+const showAdd = ref(false);
+const addForm = ref({ label: '', baseUrl: '', key: '', modelLabel: '', modelId: '' });
 
 /** Each provider = one channel that isn't fake or manual. */
 const providers = computed(() => {
@@ -66,6 +68,57 @@ async function toggleExpert(expertId: string, enabled: boolean): Promise<void> {
     await config.load();
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err);
+  }
+}
+
+async function addApi(): Promise<void> {
+  if (!addForm.value.label || !addForm.value.baseUrl || !addForm.value.modelLabel || !addForm.value.modelId) return;
+  busy.value = 'new';
+  error.value = '';
+  try {
+    // Create family
+    const familyKey = `custom_${Date.now().toString(36)}`;
+    await api.createFamily({ id: `fam_${familyKey}`, key: familyKey, label: addForm.value.label, origin: 'other' as const, sortOrder: 90 });
+    // Create channel
+    const ch = await api.createChannel({
+      label: addForm.value.label,
+      adapterType: 'openai_compatible' as const,
+      baseUrl: addForm.value.baseUrl,
+      secretRef: `${addForm.value.label.replace(/\s+/g, '_').toUpperCase()}_KEY`,
+      capabilities: { text: true, streaming: true, usage: true, systemRole: true, images: false, reasoning: false, toolCalling: false },
+    });
+    // Create model
+    await api.createModel({
+      familyId: `fam_${familyKey}`,
+      label: addForm.value.modelLabel,
+      providerModelId: addForm.value.modelId,
+      capabilities: ['text', 'streaming', 'usage', 'system_role'],
+      contextLimit: 131072,
+      outputLimit: 16384,
+      costTier: 'low' as const,
+    });
+    // Create expert
+    const expertId = `exp_${familyKey}`;
+    const modelId = `mdl_${familyKey}`;
+    await api.createExpert({
+      id: expertId,
+      label: addForm.value.modelLabel,
+      familyId: `fam_${familyKey}`,
+      description: `${addForm.value.label} — ${addForm.value.modelId}`,
+      tags: ['custom'],
+      routes: [{ channelId: ch.id, modelId, priority: 0, costTier: 'low' as const }],
+    });
+    // Save key if provided
+    if (addForm.value.key.trim()) {
+      await api.setChannelSecret(ch.id, addForm.value.key.trim());
+    }
+    addForm.value = { label: '', baseUrl: '', key: '', modelLabel: '', modelId: '' };
+    showAdd.value = false;
+    await config.load();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    busy.value = '';
   }
 }
 
@@ -128,6 +181,27 @@ async function deleteSet(setId: string): Promise<void> {
           >{{ em.expert.label }}</span>
         </div>
       </div>
+    </div>
+
+    <!-- Add custom API -->
+    <div style="margin-top: 20px">
+      <button class="ghost small" @click="showAdd = !showAdd">{{ showAdd ? '取消' : '+ 添加 API' }}</button>
+      <template v-if="showAdd">
+        <div class="card" style="margin-top: 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 18px">
+          <strong style="font-size: 14px">添加 OpenAI 兼容 API</strong>
+          <p class="small muted" style="margin: 4px 0 10px">填完自动创建渠道、模型和专家席位。适配器固定为 OpenAI 兼容。</p>
+          <div class="row" style="gap: 8px; margin-bottom: 8px">
+            <input v-model="addForm.label" placeholder="显示名称，如 我的 API" style="flex:1" />
+            <input v-model="addForm.baseUrl" placeholder="Base URL，如 https://api.example.com/v1" style="flex:2" />
+          </div>
+          <div class="row" style="gap: 8px; margin-bottom: 8px">
+            <input v-model="addForm.modelLabel" placeholder="模型显示名，如 MyModel" style="flex:1" />
+            <input v-model="addForm.modelId" placeholder="Provider Model ID，如 my-model-v1" style="flex:1" />
+          </div>
+          <input v-model="addForm.key" type="password" autocomplete="off" placeholder="API Key（可选，也可后续在卡片中填入）" style="margin-bottom: 8px" />
+          <button class="primary small" :disabled="!addForm.label || !addForm.baseUrl || !addForm.modelLabel || !addForm.modelId || busy === 'new'" @click="addApi">{{ busy === 'new' ? '创建中…' : '创建' }}</button>
+        </div>
+      </template>
     </div>
 
     <!-- Expert sets -->

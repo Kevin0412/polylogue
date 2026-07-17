@@ -1,0 +1,45 @@
+{
+  "channels": [
+    {
+      "id": "chn_my_api",
+      "label": "我的 API",
+      "adapterType": "openai_compatible",
+      "baseUrl": "https://api.example.com/v1",
+      "secretRef": "MY_API_KEY",
+      "enabled": true
+    }
+  ],
+  "models": [
+    {
+      "id": "mdl_my_model",
+      "label": "我的模型",
+      "familyId": "fam_my",
+      "providerModelId": "my-model-v1",
+      "capabilities": ["text", "streaming", "usage", "system_role"],
+      "contextLimit": 131072,
+      "outputLimit": 16384,
+      "costTier": "low"
+    }
+  ],
+  "families": [
+    {
+      "id": "fam_my",
+      "key": "my",
+      "label": "自定义",
+      "origin": "other",
+      "sortOrder": 90
+    }
+  ],
+  "experts": [
+    {
+      "id": "exp_my_model",
+      "label": "我的模型",
+      "familyId": "fam_my",
+      "description": "自定义模型",
+      "tags": ["custom"],
+      "routes": [
+        { "channelId": "chn_my_api", "modelId": "mdl_my_model" }
+      ]
+    }
+  ]
+}
