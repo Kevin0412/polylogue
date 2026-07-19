@@ -76,10 +76,9 @@ async function addApi(): Promise<void> {
   busy.value = 'new';
   error.value = '';
   try {
-    // Create family
+    // The server assigns every id — capture each response and chain the real ids.
     const familyKey = `custom_${Date.now().toString(36)}`;
-    await api.createFamily({ id: `fam_${familyKey}`, key: familyKey, label: addForm.value.label, origin: 'other' as const, sortOrder: 90 });
-    // Create channel
+    const fam = await api.createFamily({ key: familyKey, label: addForm.value.label, origin: 'other' as const, sortOrder: 90 });
     const ch = await api.createChannel({
       label: addForm.value.label,
       adapterType: 'openai_compatible' as const,
@@ -87,9 +86,8 @@ async function addApi(): Promise<void> {
       secretRef: `${addForm.value.label.replace(/\s+/g, '_').toUpperCase()}_KEY`,
       capabilities: { text: true, streaming: true, usage: true, systemRole: true, images: false, reasoning: false, toolCalling: false },
     });
-    // Create model
-    await api.createModel({
-      familyId: `fam_${familyKey}`,
+    const mdl = await api.createModel({
+      familyId: fam.id,
       label: addForm.value.modelLabel,
       providerModelId: addForm.value.modelId,
       capabilities: ['text', 'streaming', 'usage', 'system_role'],
@@ -97,16 +95,12 @@ async function addApi(): Promise<void> {
       outputLimit: 16384,
       costTier: 'low' as const,
     });
-    // Create expert
-    const expertId = `exp_${familyKey}`;
-    const modelId = `mdl_${familyKey}`;
     await api.createExpert({
-      id: expertId,
       label: addForm.value.modelLabel,
-      familyId: `fam_${familyKey}`,
+      familyId: fam.id,
       description: `${addForm.value.label} — ${addForm.value.modelId}`,
       tags: ['custom'],
-      routes: [{ channelId: ch.id, modelId, priority: 0, costTier: 'low' as const }],
+      routes: [{ id: '', channelId: ch.id, modelId: mdl.id, priority: 0, costTier: 'low' as const, allowAutoFallback: true, enabled: true }],
     });
     // Save key if provided
     if (addForm.value.key.trim()) {

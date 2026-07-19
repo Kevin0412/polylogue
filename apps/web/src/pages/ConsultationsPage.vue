@@ -140,6 +140,7 @@ async function send(): Promise<void> {
         <textarea
           v-model="question"
           placeholder="输入问题，可直接粘贴长文本…（Ctrl+Enter 发送）"
+          style="min-height:96px;font-size:15px"
           @keydown.ctrl.enter.prevent="send"
         />
 

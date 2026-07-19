@@ -11,6 +11,9 @@ different replies, probing each, and synthesizing — but structured, persistent
 scriptable. It is **not** a high-frequency chat app: a single consultation may carry
 long material, many experts, and multiple rounds.
 
+> **Language note**: the web UI is currently Simplified-Chinese-first.
+> 中文使用说明见 **[README.zh-CN.md](README.zh-CN.md)**.
+
 ## Highlights
 
 - **Two interaction modes** — *manual* (you decide who to call and with what) and
@@ -69,11 +72,14 @@ npm start              # serve the production build on http://localhost:8787
 
 ## API keys & secrets
 
-Keys are referenced by name; the real values come from **environment variables** or a
-**local secrets file** — never from the database or config exports.
+Keys are referenced by name; the real values live outside the database and are
+never included in config exports. Three ways to provide one:
 
+- **Config page (easiest)**: paste the key next to a channel. It is written to
+  `config/secrets.local.json` (created `chmod 600`) and takes effect immediately.
+  Write-only: the UI only ever shows *present/missing*, never the value.
 - Env var: set e.g. `DEEPSEEK_API_KEY=…` before starting.
-- Local file: `config/secrets.local.json` (gitignored, keep it `chmod 600`):
+- Local file: edit `config/secrets.local.json` yourself (gitignored, keep it `chmod 600`):
 
 ```json
 {
@@ -86,7 +92,8 @@ Keys are referenced by name; the real values come from **environment variables**
 Fill in only the vendors you use — a channel without a key simply falls through to
 manual web import. See `config/secrets.local.example.json` for the full documented
 list. A channel's **Secret** column in the config page shows *present/missing*
-without ever revealing the value. Restart the backend after editing the file.
+without ever revealing the value. Restart the backend after editing the file by
+hand (keys pasted in the UI take effect immediately).
 
 Pre-seeded channels and their key names:
 
@@ -143,9 +150,16 @@ Everything is user-defined in **Config** (no hard-coded model list):
 - **Settings** — coordinator approval/budget policy, analysis models and defaults,
   bounded expert-context policy, general concurrency, and secret-free JSON import/export.
 
-To add a new provider, implement `ChannelAdapter`, register it in the adapter
-registry, expose its adapter type, then create channel/model/expert route entries.
-Provider logic stays in `packages/infrastructure`; routing stays in application code.
+For OpenAI-compatible vendors there are two no-code paths: the **“+ 添加 API”**
+form on the Config page (creates channel + model + expert in one step), or a
+`config/custom.json` file (template: `config/custom.json.example`) merged
+insert-only on every startup — your entries are never overwritten; the path can
+be overridden with `POLYLOGUE_CUSTOM_CONFIG`.
+
+To add a new provider *protocol*, implement `ChannelAdapter`, register it in the
+adapter registry, expose its adapter type, then create channel/model/expert route
+entries. Provider logic stays in `packages/infrastructure`; routing stays in
+application code.
 
 ## Run the MCP server
 
@@ -243,3 +257,13 @@ Migrations are repeatable.
 On restart, in-flight invocations are marked `interrupted` and never auto-resent.
 
 See `docs/ARCHITECTURE.md` for the domain model and data model in detail.
+
+## Security notes
+
+The server binds `127.0.0.1` only (override with `HOST`) and the HTTP API has no
+authentication — do not expose it to the public internet as-is. Secrets are
+write-only through the API; exports and logs never contain key material.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

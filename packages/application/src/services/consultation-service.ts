@@ -129,7 +129,6 @@ export class ConsultationService {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
       const url = `${channel.baseUrl.replace(/\/$/, '')}/chat/completions`;
-      this.deps.logger.info('generateTitle calling', { url: url.replace(/\/\/.*@/, '//***@'), model: model.providerModelId.slice(0, 30), topicLen: topic.length });
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
@@ -160,7 +159,6 @@ export class ConsultationService {
       let generated = '';
       try { const p = JSON.parse(raw) as { title?: string }; if (p.title) generated = p.title.trim(); } catch { /* raw text */ }
       if (!generated) generated = raw.replace(/[。，！？\n].*/, '').replace(/["'「」『』]/g, '').trim();
-      this.deps.logger.info('generateTitle response', { status: res.status, generated, rawLen: raw.length });
       if (generated) {
         return this.update(consultationId, { title: generated.slice(0, 32) });
       }
