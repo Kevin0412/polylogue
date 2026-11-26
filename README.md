@@ -267,3 +267,13 @@ write-only through the API; exports and logs never contain key material.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Automatic rendering / 自动渲染
+
+[![Render gallery](https://github.com/Kevin0412/polylogue/actions/workflows/render-gallery.yml/badge.svg)](https://github.com/Kevin0412/polylogue/actions/workflows/render-gallery.yml)
+
+![Generated preview](docs/generated/preview.webp)
+
+Actual Chromium captures of the local application, backed by a fresh local database. No model requests or API keys are used.
+
+[Download workflow artifacts](https://github.com/Kevin0412/polylogue/actions).
