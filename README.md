@@ -14,6 +14,16 @@ long material, many experts, and multiple rounds.
 > **Language note**: the web UI is currently Simplified-Chinese-first.
 > 中文使用说明见 **[README.zh-CN.md](README.zh-CN.md)**.
 
+## Automatic rendering / 自动渲染
+
+[![Render gallery](https://github.com/Kevin0412/polylogue/actions/workflows/render-gallery.yml/badge.svg)](https://github.com/Kevin0412/polylogue/actions/workflows/render-gallery.yml)
+
+![Generated preview](docs/generated/preview.webp)
+
+Actual Chromium captures of the local application, backed by a fresh local database. No model requests or API keys are used.
+
+[Download workflow artifacts](https://github.com/Kevin0412/polylogue/actions).
+
 ## Highlights
 
 - **Two interaction modes** — *manual* (you decide who to call and with what) and
@@ -267,13 +277,3 @@ write-only through the API; exports and logs never contain key material.
 ## License
 
 MIT — see [LICENSE](LICENSE).
-
-## Automatic rendering / 自动渲染
-
-[![Render gallery](https://github.com/Kevin0412/polylogue/actions/workflows/render-gallery.yml/badge.svg)](https://github.com/Kevin0412/polylogue/actions/workflows/render-gallery.yml)
-
-![Generated preview](docs/generated/preview.webp)
-
-Actual Chromium captures of the local application, backed by a fresh local database. No model requests or API keys are used.
-
-[Download workflow artifacts](https://github.com/Kevin0412/polylogue/actions).
